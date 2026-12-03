@@ -1,0 +1,82 @@
+{
+  "id": "yummyanime",
+  "name": "YummyAnime",
+  "version": "1.0.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Агрегатор аниме с поддержкой плееров Sibnet, Kodik, Alloha и постеров",
+  "author": "Zenith Community",
+  "supportedModes": [
+    "API_BUILTIN",
+    "API_CUSTOM",
+    "SCRAPING"
+  ],
+  "homepage": "https://yummyanime.tv",
+  "icon": "icon.png",
+  "capabilities": [
+    "CATALOG",
+    "MEDIA_SOURCE",
+    "POSTER_SOURCE"
+  ],
+  "hosts": [
+    "api.yani.tv",
+    "yani.tv",
+    "static.yani.tv",
+    "*.yani.tv",
+    "yummyanime.tv",
+    "*.yummyanime.tv",
+    "yummy-anime.ru",
+    "*.yummy-anime.ru",
+    "ru.yummyani.me",
+    "yummyani.me",
+    "*.yummyani.me",
+    "api.alloha.tv",
+    "alloha.tv",
+    "videocdn.tv",
+    "api.collaps.org",
+    "collaps.org",
+    "video.sibnet.ru",
+    "sibnet.ru",
+    "*.sibnet.ru",
+    "aksor.net",
+    "*.aksor.net",
+    "cvh.ru",
+    "*.cvh.ru"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "localizedNames": {
+    "ru": "YummyAnime",
+    "en": "YummyAnime"
+  },
+  "localizedDescriptions": {
+    "ru": "Агрегатор аниме с поддержкой плееров Sibnet, Kodik, Alloha и постеров",
+    "en": "Anime aggregator with Sibnet, Kodik, Alloha player support and posters"
+  },
+  "pros": [
+    "Большая база аниме",
+    "Множество зеркал и озвучек"
+  ],
+  "cons": [
+    "Разное качество плееров"
+  ],
+  "highlights": [
+    "Поиск по Shikimori ID с высокой точностью",
+    "Поддержка редких переводов и видеохостингов",
+    "Красочные постеры высокого разрешения"
+  ],
+  "badges": [
+    "MULTI_SUBS"
+  ],
+  "contentTypes": [
+    "ANIME"
+  ],
+  "targetLanguages": [
+    "ru"
+  ],
+  "isNsfw": false
+}

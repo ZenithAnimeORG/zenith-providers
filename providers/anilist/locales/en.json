@@ -1,0 +1,22 @@
+{
+  "name": "AniList",
+  "description": "International anime and manga database with watchlist synchronization via GraphQL API.",
+  "pros": [
+    "World's premier anime database with rich tags and stats",
+    "Official AniList GraphQL API v2",
+    "Bidirectional watchlist and progress synchronization",
+    "Global ratings, reviews and recommendations"
+  ],
+  "cons": [
+    "Metadata only (no video streams or torrents)",
+    "Content tags primarily in English"
+  ],
+  "highlights": [
+    "Official AniList GraphQL v2 integration",
+    "Rich granular tags, staff details and recommendations",
+    "Episode watch progress synchronization"
+  ],
+  "strings": {
+    "ready": "GraphQL API operational"
+  }
+}

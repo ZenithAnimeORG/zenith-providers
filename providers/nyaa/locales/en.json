@@ -1,0 +1,22 @@
+{
+  "name": "Nyaa",
+  "description": "Leading global anime tracker offering pristine BDRips, 4K UHD, and lossless audio tracks.",
+  "pros": [
+    "World's premier anime torrent tracker in pristine quality (BDRip, REMUX, 4K)",
+    "Lossless audio (FLAC, TrueHD) and soft subtitles",
+    "Instant peer-to-peer streaming via jlibtorrent",
+    "No registration or account required"
+  ],
+  "cons": [
+    "Relies on active seeder swarm for older releases",
+    "May require mirrors or proxy under ISP blocks"
+  ],
+  "highlights": [
+    "Reference BDRip quality and maximum video bitrate",
+    "Instant peer-to-peer streaming without waiting for full download",
+    "Support for styled ASS softsubs and original Japanese audio"
+  ],
+  "strings": {
+    "ready": "Tracker operational"
+  }
+}

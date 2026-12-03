@@ -1,0 +1,10 @@
+[
+  {
+    "key": "domain",
+    "label": "Домен AniType",
+    "type": "TEXT",
+    "description": "API endpoint или зеркало",
+    "defaultValue": "https://wwwanitype.fun/",
+    "required": true
+  }
+]

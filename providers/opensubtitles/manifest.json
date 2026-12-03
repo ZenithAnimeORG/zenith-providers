@@ -1,0 +1,68 @@
+{
+  "id": "opensubtitles",
+  "name": "OpenSubtitles",
+  "version": "1.0.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Глобальная база субтитров на всех языках мира",
+  "author": "OpenSubtitles",
+  "supportedModes": [
+    "API_BUILTIN",
+    "API_CUSTOM"
+  ],
+  "homepage": "https://opensubtitles.com",
+  "icon": "icon.png",
+  "capabilities": [
+    "SUBTITLES"
+  ],
+  "hosts": [
+    "api.opensubtitles.com",
+    "*.opensubtitles.com"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "localizedNames": {
+    "ru": "OpenSubtitles",
+    "en": "OpenSubtitles"
+  },
+  "localizedDescriptions": {
+    "ru": "Глобальная база субтитров OpenSubtitles.com на десятках языков",
+    "en": "OpenSubtitles.com global multi-language subtitle catalog"
+  },
+  "pros": [
+    "Миллионы субтитров на десятках языков",
+    "Субтитры для редких тайтлов"
+  ],
+  "cons": [
+    "Лимит запросов без персонального API-ключа",
+    "Возможная рассинхронизация с видео"
+  ],
+  "highlights": [
+    "Крупнейшая мировая база субтитров",
+    "Поддержка русского, английского и японского языков",
+    "Умный поиск по названию и эпизодам"
+  ],
+  "badges": [
+    "MULTI_SUBS",
+    "ORIGINAL_AUDIO"
+  ],
+  "contentTypes": [
+    "ANIME",
+    "MOVIES_SERIES",
+    "CARTOON",
+    "ASIAN_DRAMA"
+  ],
+  "targetLanguages": [
+    "ru",
+    "en",
+    "ja",
+    "es",
+    "fr",
+    "de"
+  ],
+  "isNsfw": false
+}

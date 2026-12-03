@@ -1,0 +1,22 @@
+{
+  "name": "AniLibria",
+  "description": "Official AniLibria dub team releases in Full HD quality with direct torrents and zero ads.",
+  "pros": [
+    "Signature AniLibria multi-voice dub with zero ads",
+    "Direct HLS streaming in 1080p FHD",
+    "Embedded torrent releases for offline playback",
+    "Stable official REST API"
+  ],
+  "cons": [
+    "Limited to AniLibria team releases",
+    "No external subtitles or other dub studios"
+  ],
+  "highlights": [
+    "Official AniLibria REST API",
+    "1080p HLS streaming with no commercial ads",
+    "Dual mode: instant streaming + torrent playback"
+  ],
+  "strings": {
+    "ready": "API operational"
+  }
+}

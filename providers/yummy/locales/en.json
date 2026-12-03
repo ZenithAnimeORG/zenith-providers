@@ -1,0 +1,22 @@
+{
+  "name": "YummyAnime",
+  "description": "Anime catalog aggregating diverse video hostings, vintage titles and artwork.",
+  "pros": [
+    "Wide anime catalog including vintage and rare titles",
+    "Multi-player aggregation (Kodik, Sibnet, Alloha)",
+    "Direct search by Shikimori ID",
+    "Stream link extraction"
+  ],
+  "cons": [
+    "API access may require auth tokens",
+    "Third-party hostings (Sibnet) have variable bitrate"
+  ],
+  "highlights": [
+    "High-accuracy search by Shikimori ID",
+    "Support for rare dubs and alternative video hosts",
+    "Rich high-resolution posters"
+  ],
+  "strings": {
+    "ready": "API operational"
+  }
+}

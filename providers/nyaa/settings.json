@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "mirror",
+      "title": "Зеркало Nyaa",
+      "description": "URL или домен рабочего зеркала Nyaa",
+      "type": "CHOICE",
+      "defaultValue": "https://nyaa.si",
+      "options": [
+        { "value": "https://nyaa.si", "label": "nyaa.si (Основной)" },
+        { "value": "https://nyaa.land", "label": "nyaa.land (Зеркало)" }
+      ]
+    }
+  ]
+}

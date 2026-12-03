@@ -1,0 +1,40 @@
+[
+  {
+    "key": "api_tokens_recommendation",
+    "label": "Рекомендуем создать свои токены YummyAnime",
+    "type": "INFO",
+    "description": "Встроенные токены являются общими и могут упираться в лимиты запросов.",
+    "steps": [
+      "Откройте страницу приложений разработчика YummyAnime и войдите в аккаунт",
+      "Нажмите кнопку «Создать приложение»",
+      "Скопируйте Public Token (и при необходимости Private Token)",
+      "Выберите режим «Официальный API (свои ключи)» и вставьте токены ниже"
+    ],
+    "url": "https://ru.yummyani.me/dev/applications",
+    "buttonLabel": "Открыть YummyAnime Dev"
+  },
+  {
+    "key": "domain",
+    "label": "Домен YummyAnime",
+    "type": "TEXT",
+    "description": "API endpoint или зеркало",
+    "defaultValue": "https://api.yani.tv/",
+    "required": true
+  },
+  {
+    "key": "public_token",
+    "label": "Public Token (X-Application-Token)",
+    "type": "PASSWORD",
+    "description": "Опциональный персональный токен (X-Application-Token). Если поле не заполнено, используется ключ провайдера по умолчанию.",
+    "defaultValue": "",
+    "required": false
+  },
+  {
+    "key": "private_token",
+    "label": "Private Token (Bearer)",
+    "type": "PASSWORD",
+    "description": "Опциональный персональный токен (Bearer). Если поле не заполнено, используется ключ провайдера по умолчанию.",
+    "defaultValue": "",
+    "required": false
+  }
+]

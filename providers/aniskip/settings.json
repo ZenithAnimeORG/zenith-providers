@@ -1,0 +1,12 @@
+{
+  "items": [
+    {
+      "type": "text",
+      "key": "base_url",
+      "title": "API Base URL",
+      "description": "Сервер таймингов AniSkip",
+      "defaultValue": "https://api.aniskip.com/v2/",
+      "isSecret": false
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "id": "anilibria",
+  "name": "AniLibria",
+  "version": "1.0.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Официальные релизы, стриминг и торренты от команды AniLibria",
+  "author": "AniLibria Team",
+  "supportedModes": [
+    "API",
+    "SCRAPING"
+  ],
+  "homepage": "https://anilibria.top",
+  "icon": "icon.png",
+  "capabilities": [
+    "CATALOG",
+    "MEDIA_SOURCE",
+    "TORRENT_SOURCE",
+    "POSTER_SOURCE"
+  ],
+  "hosts": [
+    "anilibria.top",
+    "*.anilibria.top",
+    "api.anilibria.tv",
+    "anilibria.tv",
+    "*.anilibria.tv",
+    "cache.libria.fun",
+    "libria.fun",
+    "*.libria.fun"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "localizedNames": {
+    "ru": "AniLibria",
+    "en": "AniLibria"
+  },
+  "localizedDescriptions": {
+    "ru": "Официальные релизы, стриминг и торренты от команды AniLibria",
+    "en": "Official releases, video streams and torrents by AniLibria"
+  },
+  "pros": [
+    "Высокое качество озвучки",
+    "Прямой HLS стриминг и торренты"
+  ],
+  "cons": [
+    "Ограничено релизами AniLibria"
+  ],
+  "highlights": [
+    "Официальный API AniLibria",
+    "1080p HLS стриминг без рекламных вставок",
+    "Двойной режим: мгновенный онлайн + торрент стриминг"
+  ],
+  "badges": [
+    "NO_ADS",
+    "FAST_ONGOING",
+    "TORRENT_STREAM"
+  ],
+  "contentTypes": [
+    "ANIME"
+  ],
+  "targetLanguages": [
+    "ru"
+  ],
+  "isNsfw": false
+}

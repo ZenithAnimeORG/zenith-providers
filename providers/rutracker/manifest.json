@@ -1,0 +1,65 @@
+{
+  "id": "rutracker",
+  "name": "RuTracker",
+  "version": "1.0.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Крупнейший русскоязычный торрент-трекер с верифицированными раздачами",
+  "author": "RuTracker Community",
+  "homepage": "https://rutracker.org",
+  "icon": "icon.png",
+  "capabilities": [
+    "TORRENT_SOURCE"
+  ],
+  "hosts": [
+    "rutracker.org",
+    "*.rutracker.org",
+    "rutracker.net",
+    "*.rutracker.net",
+    "rutracker.nl",
+    "*.rutracker.nl"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "localizedNames": {
+    "ru": "RuTracker",
+    "en": "RuTracker"
+  },
+  "localizedDescriptions": {
+    "ru": "Крупнейший русскоязычный торрент-трекер с верифицированными раздачами",
+    "en": "The largest Russian-language torrent tracker with verified releases"
+  },
+  "pros": [
+    "Огромная база",
+    "Высокие скорости сидеров"
+  ],
+  "cons": [
+    "Требуется аккаунт для скачивания"
+  ],
+  "highlights": [
+    "Лучшие русские многоголосые озвучки и переводы",
+    "Проверенное качество BDRip/DVDRip",
+    "Долговечные сидеры даже для раритетных тайтлов"
+  ],
+  "badges": [
+    "TORRENT_STREAM",
+    "UHD_4K",
+    "LOSSLESS_AUDIO",
+    "MULTI_SUBS"
+  ],
+  "contentTypes": [
+    "ANIME",
+    "MOVIES_SERIES",
+    "CARTOON"
+  ],
+  "targetLanguages": [
+    "ru",
+    "ja",
+    "en"
+  ],
+  "isNsfw": false
+}

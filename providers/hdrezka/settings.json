@@ -1,0 +1,34 @@
+[
+  {
+    "key": "mirror",
+    "label": "Зеркало HDRezka",
+    "type": "TEXT",
+    "description": "Домен или адрес рабочего зеркала HDRezka",
+    "defaultValue": "hdrezka.me",
+    "required": true
+  },
+  {
+    "key": "login",
+    "label": "Логин",
+    "type": "TEXT",
+    "description": "Логин аккаунта HDRezka (для доступа к 1080p/Ultra)",
+    "defaultValue": "",
+    "required": false
+  },
+  {
+    "key": "password",
+    "label": "Пароль",
+    "type": "PASSWORD",
+    "description": "Пароль аккаунта HDRezka",
+    "defaultValue": "",
+    "required": false
+  },
+  {
+    "key": "auth_cookies",
+    "label": "Куки авторизации",
+    "type": "TEXT",
+    "description": "Куки авторизации (dle_user_id=...; dle_password=...; скопированные из браузера)",
+    "defaultValue": "",
+    "required": false
+  }
+]

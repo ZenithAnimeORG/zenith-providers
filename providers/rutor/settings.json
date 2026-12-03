@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "key": "mirror",
+      "title": "Зеркало RuTor",
+      "description": "URL или домен рабочего зеркала RuTor",
+      "type": "CHOICE",
+      "defaultValue": "https://rutor.info",
+      "options": [
+        { "value": "https://rutor.info", "label": "rutor.info (Основной)" },
+        { "value": "https://rutor.is", "label": "rutor.is (Зеркало)" },
+        { "value": "https://free-rutor.org", "label": "free-rutor.org (Зеркало)" }
+      ]
+    }
+  ]
+}

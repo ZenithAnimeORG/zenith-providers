@@ -1,0 +1,23 @@
+[
+  {
+    "key": "base_url",
+    "label": "Основной домен",
+    "type": "SELECT",
+    "description": "Зеркало сайта Shikimori для обхода блокировок",
+    "options": [
+      "https://shikimori.io",
+      "https://shikimori.one",
+      "https://shikimori.me"
+    ],
+    "defaultValue": "https://shikimori.io",
+    "required": true
+  },
+  {
+    "key": "access_token",
+    "label": "OAuth / Access Token",
+    "type": "PASSWORD",
+    "description": "Токен доступа Shikimori для отметки просмотренных серий и списков",
+    "defaultValue": "",
+    "required": false
+  }
+]

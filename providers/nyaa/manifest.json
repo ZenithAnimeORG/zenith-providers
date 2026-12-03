@@ -1,0 +1,61 @@
+{
+  "id": "nyaa",
+  "name": "Nyaa",
+  "version": "1.0.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Крупнейший мировой торрент-трекер аниме и японского медиа",
+  "author": "Nyaa Community",
+  "homepage": "https://nyaa.si",
+  "icon": "icon.png",
+  "capabilities": [
+    "TORRENT_SOURCE"
+  ],
+  "hosts": [
+    "nyaa.si",
+    "*.nyaa.si",
+    "nyaa.land",
+    "*.nyaa.land"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "localizedNames": {
+    "ru": "Nyaa",
+    "en": "Nyaa"
+  },
+  "localizedDescriptions": {
+    "ru": "Крупнейший мировой торрент-трекер аниме и японского медиа",
+    "en": "The largest world torrent tracker for anime and Japanese media"
+  },
+  "pros": [
+    "Максимальное качество BDRip и Remux",
+    "Большой сид-пул"
+  ],
+  "cons": [
+    "Преимущественно английские сабы"
+  ],
+  "highlights": [
+    "Максимальный битрейт и эталонное качество BDRip",
+    "Мгновенный торрент-стриминг без скачивания на диск",
+    "Поддержка софтсабов и оригинальных японских дорожек"
+  ],
+  "badges": [
+    "TORRENT_STREAM",
+    "UHD_4K",
+    "LOSSLESS_AUDIO",
+    "ORIGINAL_AUDIO"
+  ],
+  "contentTypes": [
+    "ANIME"
+  ],
+  "targetLanguages": [
+    "ja",
+    "en",
+    "ru"
+  ],
+  "isNsfw": false
+}

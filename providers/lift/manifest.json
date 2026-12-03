@@ -1,0 +1,72 @@
+{
+  "id": "lift",
+  "name": "Lift",
+  "version": "1.0.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Мульти-аудио стримы, прямые HLS-потоки и оригинальные субтитры",
+  "author": "Zenith Community",
+  "homepage": "https://lift.to",
+  "icon": "icon.png",
+  "capabilities": [
+    "CATALOG",
+    "MEDIA_SOURCE",
+    "SUBTITLES",
+    "POSTER_SOURCE"
+  ],
+  "hosts": [
+    "api.liftw.ws",
+    "*.liftw.ws",
+    "api.embandr.ws",
+    "*.embandr.ws",
+    "api.niteface.ws",
+    "*.niteface.ws",
+    "api.lateremb.ws",
+    "*.lateremb.ws",
+    "api.faphz.com",
+    "*.faphz.com",
+    "api.twemd.ws",
+    "*.twemd.ws"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "localizedNames": {
+    "ru": "Lift",
+    "en": "Lift"
+  },
+  "localizedDescriptions": {
+    "ru": "Мульти-аудио стримы, прямые HLS-потоки и оригинальные субтитры",
+    "en": "Multi-audio streams, direct HLS feeds and original subtitles"
+  },
+  "pros": [
+    "Прямые HLS-потоки без рекламы",
+    "Оригинальные дорожки и субтитры",
+    "Высокое качество 1080p"
+  ],
+  "cons": [
+    "Каталог ориентирован на популярные релизы"
+  ],
+  "highlights": [
+    "Оригинальный звук + субтитры на русском, английском и японском",
+    "Прямые стримы без рекламы",
+    "Идеально для изучения языков"
+  ],
+  "badges": [
+    "MULTI_SUBS",
+    "ORIGINAL_AUDIO"
+  ],
+  "contentTypes": [
+    "ANIME",
+    "MOVIES_SERIES"
+  ],
+  "targetLanguages": [
+    "ru",
+    "en",
+    "ja"
+  ],
+  "isNsfw": false
+}

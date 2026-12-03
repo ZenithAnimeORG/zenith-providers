@@ -1,0 +1,59 @@
+{
+  "id": "anilist",
+  "name": "AniList",
+  "version": "1.0.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Международный каталог аниме, рейтинги, тренды и трекинг через AniList GraphQL",
+  "author": "Zenith Community",
+  "homepage": "https://anilist.co",
+  "icon": "icon.png",
+  "capabilities": [
+    "CATALOG",
+    "TRACKER",
+    "POSTER_SOURCE"
+  ],
+  "hosts": [
+    "graphql.anilist.co",
+    "anilist.co",
+    "*.anilist.co"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "localizedNames": {
+    "ru": "AniList",
+    "en": "AniList"
+  },
+  "localizedDescriptions": {
+    "ru": "Международный каталог аниме, рейтинги, тренды и трекинг через AniList GraphQL",
+    "en": "International anime catalog, scores, trends and list tracking via AniList GraphQL"
+  },
+  "pros": [
+    "Крупнейшая международная база с актуальными трендами и датами выхода",
+    "Прямая поддержка MyAnimeList ID и синхронизация списков через GraphQL API"
+  ],
+  "cons": [
+    "Описания и метаданные преимущественно на английском языке"
+  ],
+  "highlights": [
+    "Официальный AniList GraphQL v2",
+    "Подробнейшие теги, студии и рекомендации",
+    "Синхронизация прогресса эпизодов"
+  ],
+  "badges": [
+    "FAST_ONGOING"
+  ],
+  "contentTypes": [
+    "ANIME",
+    "MANGA"
+  ],
+  "targetLanguages": [
+    "en",
+    "ja"
+  ],
+  "isNsfw": false
+}

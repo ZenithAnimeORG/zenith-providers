@@ -1,0 +1,23 @@
+{
+  "name": "zenith-providers",
+  "version": "0.1.0",
+  "description": "Zenith Official Media Providers Repository",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build_providers.mjs",
+    "test": "vitest run",
+    "package": "node tools/build_providers.mjs && node tools/package_providers.mjs",
+    "verify": "node tools/verify_providers.mjs"
+  },
+  "dependencies": {
+    "@zenith/sdk": "file:./vendor/zenith-sdk-0.1.0.tgz",
+    "crypto-js": "^4.2.0"
+  },
+  "devDependencies": {
+    "@types/crypto-js": "^4.2.2",
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

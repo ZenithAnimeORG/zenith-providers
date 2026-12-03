@@ -1,0 +1,79 @@
+{
+  "id": "hdrezka",
+  "name": "HDRezka",
+  "version": "1.0.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Крупнейший онлайн-кинотеатр с оригинальными озвучками, высоким битрейтом и постерами",
+  "author": "Zenith Community",
+  "supportedModes": [
+    "API",
+    "SCRAPING"
+  ],
+  "homepage": "https://hdrezka.me",
+  "icon": "icon.png",
+  "capabilities": [
+    "CATALOG",
+    "MEDIA_SOURCE",
+    "POSTER_SOURCE"
+  ],
+  "hosts": [
+    "hdrezka.me",
+    "*.hdrezka.me",
+    "rezka.ag",
+    "*.rezka.ag",
+    "hdrezka.ag",
+    "*.hdrezka.ag",
+    "hdrzk.org",
+    "*.hdrzk.org",
+    "stream.voidboost.cc",
+    "*.voidboost.cc",
+    "*.stream.voidboost.cc",
+    "hdrezka.la",
+    "*.hdrezka.la",
+    "hdrezka-home.tv",
+    "*.hdrezka-home.tv"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "localizedNames": {
+    "ru": "HDRezka",
+    "en": "HDRezka"
+  },
+  "localizedDescriptions": {
+    "ru": "Крупнейший онлайн-кинотеатр с оригинальными озвучками, высоким битрейтом и постерами",
+    "en": "Largest online cinema with original voiceovers, high bitrates and posters"
+  },
+  "pros": [
+    "Высокое качество до 1080p Ultra",
+    "Быстрый выход новых серий и озвучек"
+  ],
+  "cons": [
+    "Требуется авторизация для 1080p Ultra"
+  ],
+  "highlights": [
+    "Премиальное качество 1080p Ultra / 4K UHD",
+    "Встроенный JS-солвер Anubis Proof-of-Work",
+    "Выбор студий дубляжа и оригинальных дорожек"
+  ],
+  "badges": [
+    "UHD_4K",
+    "ORIGINAL_AUDIO",
+    "MULTI_SUBS"
+  ],
+  "contentTypes": [
+    "ANIME",
+    "MOVIES_SERIES",
+    "CARTOON",
+    "ASIAN_DRAMA"
+  ],
+  "targetLanguages": [
+    "ru",
+    "en"
+  ],
+  "isNsfw": false
+}

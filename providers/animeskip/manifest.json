@@ -1,0 +1,61 @@
+{
+  "id": "animeskip",
+  "name": "AnimeSkip",
+  "version": "1.0.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Точные временные метки эпизодов и глав от сообщества AnimeSkip",
+  "author": "AnimeSkip",
+  "supportedModes": [
+    "API_BUILTIN",
+    "API_CUSTOM"
+  ],
+  "homepage": "https://anime-skip.com",
+  "icon": "icon.png",
+  "capabilities": [
+    "SKIP_TIMINGS"
+  ],
+  "hosts": [
+    "api.anime-skip.com",
+    "*.anime-skip.com",
+    "api.ani.zip",
+    "*.ani.zip"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "localizedNames": {
+    "ru": "AnimeSkip",
+    "en": "AnimeSkip"
+  },
+  "localizedDescriptions": {
+    "ru": "Точные временные метки эпизодов и глав от сообщества AnimeSkip",
+    "en": "Crowdsourced anime episode and chapter timestamps from AnimeSkip"
+  },
+  "pros": [
+    "Детальные сегменты эпизодов",
+    "Пользовательские таймкоды для редких тайтлов"
+  ],
+  "cons": [
+    "Требуется Client ID для расширенного доступа",
+    "Возможна неточность в секундах"
+  ],
+  "highlights": [
+    "Покадровая точность таймингов",
+    "Поддержка редких сегментов: рекапы и превью следующей серии",
+    "Интеграция с AniZip"
+  ],
+  "badges": [
+    "NO_ADS"
+  ],
+  "contentTypes": [
+    "ANIME"
+  ],
+  "targetLanguages": [
+    "en"
+  ],
+  "isNsfw": false
+}

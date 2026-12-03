@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "type": "INFO",
+      "key": "api_key_recommendation",
+      "title": "Рекомендуем создать свой API-ключ",
+      "description": "Встроенный ключ TheIntroDB является общим. Персональный ключ обеспечит стабильную работу и независимые лимиты.",
+      "steps": [
+        "Войдите в свой аккаунт на theintrodb.org",
+        "Перейдите в Docs → API Reference & Usage → Your API Key (доступно только после входа в аккаунт)",
+        "Скопируйте ваш API-ключ",
+        "Выберите режим «Официальный API (свои ключи)» и вставьте ключ ниже"
+      ],
+      "url": "https://theintrodb.org/docs",
+      "buttonLabel": "Открыть TheIntroDB Docs"
+    },
+    {
+      "type": "text",
+      "key": "api_key",
+      "title": "API Key",
+      "description": "Персональный API-ключ для TheIntroDB",
+      "defaultValue": "",
+      "isSecret": true
+    }
+  ]
+}

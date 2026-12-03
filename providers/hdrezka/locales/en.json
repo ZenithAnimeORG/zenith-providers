@@ -1,0 +1,23 @@
+{
+  "name": "HDRezka",
+  "description": "Popular cinema portal streaming movies, TV series, and anime in up to 4K UHD.",
+  "pros": [
+    "1080p Ultra and 4K UHD playback",
+    "Original audio tracks and studio dubbing",
+    "Massive movies, series and anime library",
+    "Built-in Anubis PoW solver"
+  ],
+  "cons": [
+    "Requires working mirrors under regional ISP blocks",
+    "Encrypted CDN streams require periodic maintenance"
+  ],
+  "highlights": [
+    "Premium 1080p Ultra / 4K UHD video",
+    "Built-in pure JS Anubis Proof-of-Work solver",
+    "Studio dubs and original audio selection"
+  ],
+  "strings": {
+    "ready": "Mirror operational",
+    "pow_solved": "PoW challenge solved"
+  }
+}

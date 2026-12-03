@@ -1,0 +1,22 @@
+{
+  "name": "RuTracker",
+  "description": "Legendary torrent index with strictly curated distributions and rare classic releases.",
+  "pros": [
+    "Vast library of releases with Russian dubs and multi-subs",
+    "Strict moderation and verified hash integrity",
+    "Rare classical anime titles with long-term seeders",
+    "Direct magnet streaming via jlibtorrent"
+  ],
+  "cons": [
+    "Official domain blocked in Russia (mirror required)",
+    "Search requires accessible mirrors"
+  ],
+  "highlights": [
+    "Curated Russian dubs and accurate translations",
+    "Verified BDRip/DVDRip quality standards",
+    "Resilient seeder swarms for vintage anime"
+  ],
+  "strings": {
+    "ready": "Mirror operational"
+  }
+}

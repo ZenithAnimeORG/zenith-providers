@@ -1,0 +1,65 @@
+{
+  "id": "anitype",
+  "name": "AniType",
+  "version": "1.0.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Эксклюзивный каталог с высокой чёткостью, таймкодами и Kodik источниками",
+  "author": "Anitype Team",
+  "supportedModes": [
+    "SCRAPING"
+  ],
+  "homepage": "https://anitype.site",
+  "icon": "icon.png",
+  "capabilities": [
+    "MEDIA_SOURCE",
+    "SKIP_TIMINGS"
+  ],
+  "hosts": [
+    "anitype.site",
+    "*.anitype.site",
+    "wwwanitype.fun",
+    "*.wwwanitype.fun",
+    "api.anitype.site",
+    "kodik.info",
+    "*.kodik.info",
+    "kodik.biz",
+    "*.kodik.biz"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "localizedNames": {
+    "ru": "AniType",
+    "en": "AniType"
+  },
+  "localizedDescriptions": {
+    "ru": "Эксклюзивный каталог с высокой чёткостью, таймкодами и Kodik источниками",
+    "en": "Exclusive HD anime catalog with skip timings and Kodik sources"
+  },
+  "pros": [
+    "4K-апскейл тайтлы",
+    "Точные таймкоды для релизов AniType"
+  ],
+  "cons": [
+    "Ограниченная библиотека редких тайтлов"
+  ],
+  "highlights": [
+    "Встроенные тайминги опенингов и эндингов",
+    "Next.js RSC парсинг без лишних HTTP-запросов",
+    "Удобная группировка по студиям"
+  ],
+  "badges": [
+    "NO_ADS"
+  ],
+  "contentTypes": [
+    "ANIME"
+  ],
+  "targetLanguages": [
+    "ru"
+  ],
+  "isNsfw": false
+}

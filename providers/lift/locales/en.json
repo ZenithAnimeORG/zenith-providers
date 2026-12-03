@@ -1,0 +1,22 @@
+{
+  "name": "Lift",
+  "description": "Streaming service featuring original audio tracks and multi-language subtitles (RU/EN/JA).",
+  "pros": [
+    "Embedded multi-language subtitles (RU/EN/JA)",
+    "Original voice tracks",
+    "Direct MP4 and HLS streams",
+    "Fast CDN distribution"
+  ],
+  "cons": [
+    "Catalog focused on popular releases",
+    "Requires HTTP Basic Auth"
+  ],
+  "highlights": [
+    "Original audio + RU/EN/JA subtitles",
+    "Direct streams with zero commercials",
+    "Ideal for language learning"
+  ],
+  "strings": {
+    "ready": "Service operational"
+  }
+}

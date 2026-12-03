@@ -1,0 +1,22 @@
+{
+  "name": "TheIntroDB",
+  "description": "Intro and outro timecodes database for anime and series indexed by TMDB and IMDB.",
+  "pros": [
+    "Intro and outro timestamps for anime and TV series",
+    "TMDB and IMDB identifier cross-resolution",
+    "Automated season and episode parsing",
+    "Fast JSON API"
+  ],
+  "cons": [
+    "Focused primarily on mainstream anime and TV shows",
+    "Requires API key for authenticated access"
+  ],
+  "highlights": [
+    "Universal skip timecodes for both anime and series",
+    "TMDB/IMDB cross-service resolution",
+    "Reliable intro skip"
+  ],
+  "strings": {
+    "ready": "API operational"
+  }
+}

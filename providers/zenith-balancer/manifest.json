@@ -1,0 +1,40 @@
+{
+  "id": "zenith-balancer",
+  "name": "Zenith Official Balancer",
+  "version": "1.0.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Официальный балансер озвучек, субтитров, оригинальных дорожек и логотипов студий",
+  "author": "Zenith",
+  "homepage": "https://github.com/ZenithAnimeORG/zenith-providers",
+  "icon": "icon.png",
+  "capabilities": [
+    "BALANCER"
+  ],
+  "hosts": [],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "localizedNames": {
+    "ru": "Официальный балансер Zenith",
+    "en": "Zenith Official Balancer"
+  },
+  "localizedDescriptions": {
+    "ru": "Нормализация названий студий, классификация (Оригинал / Субтитры / Озвучка / Дубляж) и логотипы студий",
+    "en": "Studio name normalization, type classification (Original / Subtitles / Voiceover / Dub), and studio logos"
+  },
+  "badges": [
+    "NO_ADS"
+  ],
+  "contentTypes": [
+    "ANIME"
+  ],
+  "targetLanguages": [
+    "ru",
+    "en"
+  ],
+  "isNsfw": false
+}

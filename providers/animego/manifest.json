@@ -1,0 +1,61 @@
+{
+  "id": "animego",
+  "name": "AnimeGO",
+  "version": "1.0.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Популярный аниме-портал с обширной базой озвучек и плеером AniBoom",
+  "author": "Zenith Community",
+  "homepage": "https://animego.me",
+  "icon": "icon.png",
+  "capabilities": [
+    "CATALOG",
+    "MEDIA_SOURCE",
+    "POSTER_SOURCE"
+  ],
+  "hosts": [
+    "animego.me",
+    "*.animego.me",
+    "animego.org",
+    "*.animego.org",
+    "aniboom.one",
+    "*.aniboom.one"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "localizedNames": {
+    "ru": "AnimeGO",
+    "en": "AnimeGO"
+  },
+  "localizedDescriptions": {
+    "ru": "Популярный аниме-портал с обширной базой озвучек и плеером AniBoom",
+    "en": "Popular anime portal with extensive dubbing collection and AniBoom player"
+  },
+  "pros": [
+    "Быстрый плеер AniBoom",
+    "Большой выбор озвучек и субтитров"
+  ],
+  "cons": [
+    "Периодическая смена доменов"
+  ],
+  "highlights": [
+    "Парсер плеера AniBoom с чистыми HLS ссылками",
+    "Автоматическое определение лучших озвучек",
+    "Поддержка онгоингов в день выхода"
+  ],
+  "badges": [
+    "MULTI_SUBS",
+    "FAST_ONGOING"
+  ],
+  "contentTypes": [
+    "ANIME"
+  ],
+  "targetLanguages": [
+    "ru"
+  ],
+  "isNsfw": false
+}

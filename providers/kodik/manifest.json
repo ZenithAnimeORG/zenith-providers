@@ -1,0 +1,75 @@
+{
+  "id": "kodik",
+  "name": "Kodik",
+  "version": "1.0.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Major aggregator of anime voiceovers, dubs, and video streams",
+  "author": "Zenith Community",
+  "supportedModes": [
+    "API_BUILTIN",
+    "API_CUSTOM",
+    "SCRAPING"
+  ],
+  "homepage": "https://kodik.info",
+  "icon": "icon.png",
+  "capabilities": [
+    "CATALOG",
+    "MEDIA_SOURCE",
+    "STREAM_EXTRACTOR",
+    "POSTER_SOURCE"
+  ],
+  "hosts": [
+    "kodik.info",
+    "*.kodik.info",
+    "kodik.biz",
+    "*.kodik.biz",
+    "kodik.cc",
+    "*.kodik.cc",
+    "kodik-api.com",
+    "*.kodik-api.com",
+    "kodikplayer.com",
+    "*.kodikplayer.com",
+    "kodik-storage.com",
+    "*.kodik-storage.com"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "localizedNames": {
+    "ru": "Kodik",
+    "en": "Kodik"
+  },
+  "localizedDescriptions": {
+    "ru": "Основной агрегатор большинства озвучек и плееров",
+    "en": "Major aggregator of anime voiceovers, dubs, and video streams"
+  },
+  "pros": [
+    "Огромный выбор плееров и озвучек",
+    "Быстрая загрузка потоков"
+  ],
+  "cons": [
+    "Максимальное качество в 720p"
+  ],
+  "highlights": [
+    "Самый полный каталог русской озвучки",
+    "Автоматический обход Rot18 шифрования ссылок",
+    "Сотни вариантов озвучки для каждого тайтла"
+  ],
+  "badges": [
+    "MULTI_SUBS",
+    "EXCLUSIVE_DUB",
+    "FAST_ONGOING"
+  ],
+  "contentTypes": [
+    "ANIME",
+    "ASIAN_DRAMA"
+  ],
+  "targetLanguages": [
+    "ru"
+  ],
+  "isNsfw": false
+}

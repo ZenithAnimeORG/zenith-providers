@@ -1,0 +1,10 @@
+[
+  {
+    "key": "base_url",
+    "label": "Базовый адрес Lift",
+    "type": "TEXT",
+    "description": "API endpoint или зеркало",
+    "defaultValue": "https://api.liftw.ws/",
+    "required": true
+  }
+]

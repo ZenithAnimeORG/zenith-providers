@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "type": "INFO",
+      "key": "api_key_recommendation",
+      "title": "Рекомендуем создать свой API-ключ",
+      "description": "Встроенный ключ OpenSubtitles является общим и может быстро достигать дневного лимита запросов.",
+      "steps": [
+        "Зарегистрируйтесь или войдите в аккаунт на opensubtitles.com",
+        "Откройте раздел API Consumers в профиле",
+        "Создайте новый API-ключ (Consumer) и скопируйте его",
+        "Выберите режим «Официальный API (свои ключи)» и вставьте ключ ниже"
+      ],
+      "url": "https://www.opensubtitles.com/en/consumers",
+      "buttonLabel": "Открыть OpenSubtitles"
+    },
+    {
+      "type": "text",
+      "key": "api_key",
+      "title": "API Key",
+      "description": "Персональный ключ OpenSubtitles",
+      "defaultValue": "",
+      "isSecret": true
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "items": [
+    {
+      "key": "mirror",
+      "title": "Зеркало RuTracker",
+      "description": "URL или домен рабочего зеркала RuTracker",
+      "type": "CHOICE",
+      "defaultValue": "https://rutracker.org",
+      "options": [
+        { "value": "https://rutracker.org", "label": "rutracker.org (Основной)" },
+        { "value": "https://rutracker.net", "label": "rutracker.net (Зеркало)" },
+        { "value": "https://rutracker.nl", "label": "rutracker.nl (Зеркало)" }
+      ]
+    },
+    {
+      "type": "TEXT",
+      "key": "username",
+      "title": "Имя пользователя",
+      "description": "Логин учетной записи RuTracker",
+      "defaultValue": "",
+      "isSecret": false
+    },
+    {
+      "type": "TEXT",
+      "key": "password",
+      "title": "Пароль",
+      "description": "Пароль учетной записи RuTracker",
+      "defaultValue": "",
+      "isSecret": true
+    },
+    {
+      "type": "TEXT",
+      "key": "cookie",
+      "title": "Cookie авторизации",
+      "description": "Значение cookie bb_session или полная строка Cookie для обхода капчи",
+      "defaultValue": "",
+      "isSecret": true
+    }
+  ]
+}

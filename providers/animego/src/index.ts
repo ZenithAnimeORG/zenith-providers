@@ -1,21 +1,27 @@
 import { defineProvider } from "@zenith/sdk/provider";
-import {
+import type {
   CatalogMediaDetails,
   CatalogMediaItem,
   CatalogSearchResult,
   CatalogSection,
+  FilterGroup,
   MediaRef,
+  ProviderContext,
   ProviderEpisode,
   ProviderMediaStream,
   ProviderTranslationType,
   ProviderVideoSource,
-} from "@zenith/sdk/models";
-import { ProviderContext } from "@zenith/sdk/broker";
+} from "@zenith/sdk";
 import { loadHtml } from "@zenith/sdk/dom";
 import "@zenith/sdk/dispatcher";
+import { buildMirrorList, resolveUrl } from "../../../shared/http.js";
+import { runProbe, runTest } from "../../../shared/probe.js";
+import { parseFloatSafe, parseYear } from "../../../shared/media.js";
 
 export const DEFAULT_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+
+const DEFAULT_MIRRORS = ["https://animego.me", "https://animego.org"] as const;
 
 export function cleanForSearch(raw: string): string {
   return raw
@@ -45,11 +51,24 @@ export async function getEffectiveBaseUrl(context: ProviderContext): Promise<str
   return "https://animego.me/";
 }
 
+async function getMirrorCandidates(context: ProviderContext): Promise<string[]> {
+  const configured = (await context.getSetting("base_url"))?.trim();
+  return buildMirrorList(configured, DEFAULT_MIRRORS).map((m) => `${m}/`);
+}
+
+function htmlHeaders(referer?: string): Record<string, string> {
+  return {
+    Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "User-Agent": DEFAULT_USER_AGENT,
+    ...(referer ? { Referer: referer } : {}),
+  };
+}
+
 export function parseSearchHtml(
   html: string,
   baseUrl: string,
   animeName: string,
-  russianName?: string
+  russianName?: string,
 ): string | null {
   if (!html) return null;
   const $ = loadHtml(html);
@@ -68,7 +87,9 @@ export function parseSearchHtml(
   }
   if (links.length === 0) return null;
 
-  const targetTitles = [animeName, russianName].filter(Boolean).map((t) => (t as string).toLowerCase().trim());
+  const targetTitles = [animeName, russianName]
+    .filter((t): t is string => Boolean(t && t.trim()))
+    .map((t) => t.toLowerCase().trim());
 
   let bestHref: string | null = null;
   let bestScore = -1;
@@ -97,12 +118,7 @@ export function parseSearchHtml(
   });
 
   const chosen = bestHref || links.first().attr("href")?.trim();
-  if (!chosen) return null;
-
-  if (chosen.startsWith("http://") || chosen.startsWith("https://")) {
-    return chosen;
-  }
-  return `${baseUrl.replace(/\/+$/, "")}/${chosen.replace(/^\/+/, "")}`;
+  return chosen ? resolveUrl(baseUrl, chosen) : null;
 }
 
 export function extractPlayerUrlFromPage(pageHtml: string, baseUrl: string): string | null {
@@ -111,10 +127,7 @@ export function extractPlayerUrlFromPage(pageHtml: string, baseUrl: string): str
 
   const loaderUrl = $("[data-anime-player-loader-url-value]").first().attr("data-anime-player-loader-url-value");
   if (loaderUrl) {
-    if (loaderUrl.startsWith("http://") || loaderUrl.startsWith("https://")) {
-      return loaderUrl;
-    }
-    return `${baseUrl.replace(/\/+$/, "")}/${loaderUrl.replace(/^\/+/, "")}`;
+    return resolveUrl(baseUrl, loaderUrl);
   }
 
   const animeId = $("[data-anime-player-anime-id-value]").first().attr("data-anime-player-anime-id-value");
@@ -133,8 +146,8 @@ export function parsePlayerContent(playerHtml: string): ProviderVideoSource[] {
   $("[data-anime-player-episodes-target='episode'], [data-episode-number]").each((_, el) => {
     const raw = $(el).attr("data-episode-number")?.trim();
     if (raw) {
-      const parsed = parseInt(raw, 10);
-      if (!isNaN(parsed) && !episodeNumbers.includes(parsed)) {
+      const parsed = Number.parseInt(raw, 10);
+      if (!Number.isNaN(parsed) && !episodeNumbers.includes(parsed)) {
         episodeNumbers.push(parsed);
       }
     }
@@ -205,14 +218,10 @@ export function extractAniBoomStreams(aniboomHtml: string): ProviderMediaStream[
   let paramsString = $("video[data-parameters]").first().attr("data-parameters")?.trim();
   if (!paramsString) {
     const m = aniboomHtml.match(/data-parameters="([^"]+)"/);
-    if (m) {
-      paramsString = m[1];
-    }
+    if (m) paramsString = m[1];
   }
-
   if (!paramsString) return [];
 
-  // Decode HTML entities if present (&quot; etc.)
   paramsString = paramsString
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, "&")
@@ -222,16 +231,16 @@ export function extractAniBoomStreams(aniboomHtml: string): ProviderMediaStream[
   try {
     const params = JSON.parse(paramsString);
 
-    function normalizeStreamUrl(url: any): string | null {
+    const normalizeStreamUrl = (url: unknown): string | null => {
       if (!url) return null;
       const str = String(url).trim();
       if (!str) return null;
       if (str.startsWith("//")) return `https:${str}`;
       if (str.startsWith("http://") || str.startsWith("https://")) return str;
       return null;
-    }
+    };
 
-    function extractSrc(val: any): string | null {
+    const extractSrc = (val: any): string | null => {
       if (!val) return null;
       if (typeof val === "string") {
         const trimmed = val.trim();
@@ -249,38 +258,23 @@ export function extractAniBoomStreams(aniboomHtml: string): ProviderMediaStream[
         return normalizeStreamUrl(val.src);
       }
       return null;
-    }
+    };
 
     const hlsSrc = extractSrc(params.hls);
     const dashSrc = extractSrc(params.dash);
+    const headers = {
+      Referer: "https://aniboom.one/",
+      Origin: "https://aniboom.one",
+      "User-Agent": DEFAULT_USER_AGENT,
+    };
 
     const streams: ProviderMediaStream[] = [];
     if (hlsSrc) {
-      streams.push({
-        url: hlsSrc,
-        quality: "1080p",
-        isHls: true,
-        headers: {
-          Referer: "https://aniboom.one/",
-          Origin: "https://aniboom.one",
-          "User-Agent": DEFAULT_USER_AGENT,
-        },
-      });
+      streams.push({ url: hlsSrc, quality: "1080p", isHls: true, headers });
     }
-
     if (dashSrc && streams.length === 0) {
-      streams.push({
-        url: dashSrc,
-        quality: "DASH",
-        isHls: false,
-        headers: {
-          Referer: "https://aniboom.one/",
-          Origin: "https://aniboom.one",
-          "User-Agent": DEFAULT_USER_AGENT,
-        },
-      });
+      streams.push({ url: dashSrc, quality: "DASH", isHls: false, headers });
     }
-
     return streams;
   } catch {
     return [];
@@ -299,29 +293,20 @@ export function parseGridItems(html: string, baseUrl: string): CatalogMediaItem[
     const title = link.text().trim();
     if (!href || !title) return;
 
-    const fullUrl = href.startsWith("http") ? href : `${baseUrl.replace(/\/+$/, "")}/${href.replace(/^\/+/, "")}`;
+    const fullUrl = resolveUrl(baseUrl, href);
+    if (!fullUrl) return;
     const img = $el.find("img").first();
     const posterSrc = img.attr("data-original") || img.attr("src") || null;
-    let posterUrl: string | null = null;
-    if (posterSrc) {
-      if (posterSrc.startsWith("//")) posterUrl = `https:${posterSrc}`;
-      else if (posterSrc.startsWith("http")) posterUrl = posterSrc;
-      else posterUrl = `${baseUrl.replace(/\/+$/, "")}/${posterSrc.replace(/^\/+/, "")}`;
-    }
+    const posterUrl = resolveUrl(baseUrl, posterSrc);
 
     const yearText = $el.find(".ani-grid__item-info a[href*='/year/'], .anime-year").text().trim();
-    const yearMatch = yearText.match(/\b(19\d\d|20\d\d)\b/);
-    const year = yearMatch ? parseInt(yearMatch[1], 10) : null;
+    const year = parseYear(yearText) ?? null;
 
     const ratingText = $el.find(".ani-grid__item-rating, .rating-value").text().trim();
-    const ratingFloat = parseFloat(ratingText.replace(",", "."));
-    const score = !isNaN(ratingFloat) ? ratingFloat : null;
+    const score = parseFloatSafe(ratingText) ?? null;
 
     items.push({
-      mediaRef: {
-        id: fullUrl,
-        title,
-      },
+      mediaRef: { id: fullUrl, title },
       title,
       posterUrl,
       score,
@@ -332,56 +317,80 @@ export function parseGridItems(html: string, baseUrl: string): CatalogMediaItem[
   return items;
 }
 
+async function fetchFromMirrors(
+  path: string,
+  context: ProviderContext,
+): Promise<{ html: string; baseUrl: string } | null> {
+  const mirrors = await getMirrorCandidates(context);
+  for (const baseUrl of mirrors) {
+    try {
+      const res = await context.fetch(`${baseUrl}${path.replace(/^\/+/, "")}`, {
+        headers: htmlHeaders(baseUrl),
+      });
+      if (res.ok) {
+        return { html: await res.text(), baseUrl };
+      }
+    } catch {
+      // Try next mirror
+    }
+  }
+  return null;
+}
+
 export default defineProvider({
   async test(context) {
-    const start = Date.now();
-    try {
-      const baseUrl = await getEffectiveBaseUrl(context);
-      const url = `${baseUrl}search/anime?q=Horimiya`;
-      const res = await context.fetch(url, {
-        headers: {
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "User-Agent": DEFAULT_USER_AGENT,
-        },
-      });
-      const latencyMs = Date.now() - start;
-      if (res.status >= 200 && res.status < 400) {
-        return {
-          success: true,
-          message: `AnimeGO доступен (${baseUrl})`,
-          latencyMs,
-        };
+    return runTest(async () => {
+      const mirrors = await getMirrorCandidates(context);
+      let lastStatus = 0;
+      for (const baseUrl of mirrors) {
+        const res = await context.fetch(`${baseUrl}search/anime?q=Horimiya`, {
+          headers: htmlHeaders(),
+        });
+        if (!res) continue;
+        if (res.status >= 200 && res.status < 400) {
+          return { ok: true, message: `AnimeGO доступен (${baseUrl})` };
+        }
+        lastStatus = res.status;
       }
-      return {
-        success: false,
-        error: `AnimeGO вернул статус HTTP ${res.status}`,
-        latencyMs,
-      };
-    } catch (e: any) {
-      return {
-        success: false,
-        error: `Ошибка подключения к AnimeGO: ${e?.message || String(e)}`,
-        latencyMs: Date.now() - start,
-      };
-    }
+      return { ok: false, message: `AnimeGO вернул статус HTTP ${lastStatus}` };
+    });
   },
 
   async probeStatus(context) {
-    const start = Date.now();
-    const baseUrl = await getEffectiveBaseUrl(context);
-    return {
-      status: "OK",
-      isOperational: true,
-      details: { baseUrl },
-      latencyMs: Date.now() - start,
-    };
+    return runProbe(async () => {
+      const mirrors = await getMirrorCandidates(context);
+      for (const baseUrl of mirrors) {
+        try {
+          const res = await context.fetch(baseUrl, { headers: htmlHeaders() });
+          if (res.status >= 200 && res.status < 400) {
+            return { ok: true, status: "OK", details: { baseUrl } };
+          }
+        } catch {
+          // Try next mirror
+        }
+      }
+      return { ok: false, status: "ERROR", message: "No reachable AnimeGO mirror" };
+    });
   },
 
-  async getSources(
-    mediaRef: MediaRef,
-    context: ProviderContext,
-    episodeNumber?: number
-  ): Promise<ProviderVideoSource[]> {
+  async getFilters(): Promise<FilterGroup[]> {
+    return [
+      {
+        name: "Каталог",
+        filters: [
+          {
+            type: "select",
+            id: "sort",
+            name: "Сортировка",
+            options: ["rating", "updated", "year"],
+            defaultIndex: 0,
+          },
+        ],
+      },
+    ];
+  },
+
+  async getSources(mediaRef, context, episodeNumber): Promise<ProviderVideoSource[]> {
     const queries: string[] = [];
     if (mediaRef.title?.trim()) {
       queries.push(mediaRef.title.trim());
@@ -398,44 +407,33 @@ export default defineProvider({
       }
     }
 
-    const baseUrl = await getEffectiveBaseUrl(context);
     let animePageUrl: string | null = null;
+    let activeBaseUrl = await getEffectiveBaseUrl(context);
 
     for (const query of queries) {
       try {
-        const searchUrl = `${baseUrl}search/anime?q=${encodeURIComponent(query)}`;
-        const searchRes = await context.fetch(searchUrl, {
-          headers: {
-            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "User-Agent": DEFAULT_USER_AGENT,
-          },
-        });
-        if (!searchRes.ok) continue;
-
-        const searchHtml = await searchRes.text();
-        const candidate = parseSearchHtml(searchHtml, baseUrl, mediaRef.title || "", mediaRef.alternateTitles?.[0]);
+        const fetched = await fetchFromMirrors(`search/anime?q=${encodeURIComponent(query)}`, context);
+        if (!fetched) continue;
+        activeBaseUrl = fetched.baseUrl;
+        const candidate = parseSearchHtml(fetched.html, activeBaseUrl, mediaRef.title || "", mediaRef.alternateTitles?.[0]);
         if (candidate) {
           animePageUrl = candidate;
           break;
         }
-      } catch (e: any) {
-        context.logger.warn(`AnimeGO search error for '${query}': ${e?.message || e}`);
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        context.logger.warn(`AnimeGO search error for '${query}': ${msg}`);
       }
     }
 
     if (!animePageUrl) return [];
 
     try {
-      const pageRes = await context.fetch(animePageUrl, {
-        headers: {
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "User-Agent": DEFAULT_USER_AGENT,
-        },
-      });
+      const pageRes = await context.fetch(animePageUrl, { headers: htmlHeaders(activeBaseUrl) });
       if (!pageRes.ok) return [];
 
       const pageHtml = await pageRes.text();
-      const playerUrl = extractPlayerUrlFromPage(pageHtml, baseUrl);
+      const playerUrl = extractPlayerUrlFromPage(pageHtml, activeBaseUrl);
       if (!playerUrl) return [];
 
       const playerRes = await context.fetch(playerUrl, {
@@ -454,38 +452,36 @@ export default defineProvider({
 
       const sources = parsePlayerContent(contentHtml);
       if (episodeNumber != null) {
-        return sources.map((s) => ({
-          ...s,
-          episodes: s.episodes.filter((e) => e.number === episodeNumber),
-        })).filter((s) => s.episodes.length > 0);
+        return sources
+          .map((s) => ({
+            ...s,
+            episodes: s.episodes.filter((e: ProviderEpisode) => e.number === episodeNumber),
+          }))
+          .filter((s) => s.episodes.length > 0);
       }
       return sources;
-    } catch (e: any) {
-      context.logger.warn(`AnimeGO player fetch error for '${animePageUrl}': ${e?.message || e}`);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      context.logger.warn(`AnimeGO player fetch error for '${animePageUrl}': ${msg}`);
       return [];
     }
   },
 
-  async resolveEpisode(episode: ProviderEpisode, context: ProviderContext): Promise<ProviderMediaStream[]> {
+  async resolveEpisode(episode, context): Promise<ProviderMediaStream[]> {
     const rawUrl = episode.url.startsWith("//") ? `https:${episode.url}` : episode.url;
     const baseUrl = await getEffectiveBaseUrl(context);
 
     if (rawUrl.includes("aniboom.one")) {
       try {
-        const res = await context.fetch(rawUrl, {
-          headers: {
-            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "User-Agent": DEFAULT_USER_AGENT,
-            Referer: baseUrl,
-          },
-        });
+        const res = await context.fetch(rawUrl, { headers: htmlHeaders(baseUrl) });
         if (res.ok) {
           const html = await res.text();
           const streams = extractAniBoomStreams(html);
           if (streams.length > 0) return streams;
         }
-      } catch (e: any) {
-        context.logger.warn(`AniBoom stream extraction error for '${rawUrl}': ${e?.message || e}`);
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        context.logger.warn(`AniBoom stream extraction error for '${rawUrl}': ${msg}`);
       }
     }
 
@@ -502,61 +498,40 @@ export default defineProvider({
     ];
   },
 
-  async getSearch(
-    query: string,
-    page: number,
-    pageSize: number,
-    context: ProviderContext
-  ): Promise<CatalogSearchResult> {
+  async getSearch(query, page, pageSize, context, filters): Promise<CatalogSearchResult> {
     const cleanQuery = cleanForSearch(query || "");
-    if (!cleanQuery) return { items: [], hasNextPage: false };
-    const baseUrl = await getEffectiveBaseUrl(context);
-    try {
-      const searchUrl = `${baseUrl.replace(/\/+$/, "")}/search/anime?q=${encodeURIComponent(cleanQuery)}&page=${page}`;
-      const res = await context.fetch(searchUrl, {
-        headers: {
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "User-Agent": DEFAULT_USER_AGENT,
-          Referer: baseUrl,
-        },
-      });
-      if (!res.ok) return { items: [], hasNextPage: false };
-      const html = await res.text();
-      const items = parseGridItems(html, baseUrl);
-      return {
-        items,
-        hasNextPage: items.length >= pageSize,
-      };
-    } catch {
-      return { items: [], hasNextPage: false };
-    }
+    const safePage = Math.max(1, Math.floor(Number(page) || 1));
+    const safeSize = Math.max(1, Math.min(50, Math.floor(Number(pageSize) || 20)));
+
+    const path = cleanQuery
+      ? `search/anime?q=${encodeURIComponent(cleanQuery)}&page=${safePage}`
+      : `anime?sort=${encodeURIComponent(typeof filters?.sort === "string" ? filters.sort : "rating")}&page=${safePage}`;
+
+    const fetched = await fetchFromMirrors(path, context);
+    if (!fetched) return { items: [], hasNextPage: false };
+
+    const items = parseGridItems(fetched.html, fetched.baseUrl);
+    return {
+      items,
+      hasNextPage: items.length >= safeSize,
+    };
   },
 
-  async getDetails(mediaRef: MediaRef, context: ProviderContext): Promise<CatalogMediaDetails> {
+  async getDetails(mediaRef, context): Promise<CatalogMediaDetails> {
     const baseUrl = await getEffectiveBaseUrl(context);
     let pageUrl = mediaRef.id;
     if (!pageUrl || !pageUrl.startsWith("http")) {
-      const searchRes = await this.getSearch!(mediaRef.title, 1, 1, context);
-      pageUrl = searchRes.items[0]?.mediaRef?.id || null;
+      const searchRes = await this.getSearch!(mediaRef.title || "", 1, 1, context);
+      pageUrl = searchRes.items[0]?.mediaRef?.id || "";
     }
     if (!pageUrl) {
-      return {
-        mediaRef,
-        title: mediaRef.title || "",
-      };
+      return { mediaRef, title: mediaRef.title || "" };
     }
 
     try {
-      const res = await context.fetch(pageUrl, {
-        headers: {
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "User-Agent": DEFAULT_USER_AGENT,
-          Referer: baseUrl,
-        },
-      });
-      if (!res.ok) {
-        return { mediaRef, title: mediaRef.title || "" };
-      }
+      const res = await context.fetch(pageUrl, { headers: htmlHeaders(baseUrl) });
+      if (!res.ok) return { mediaRef, title: mediaRef.title || "" };
+
       const html = await res.text();
       const $ = loadHtml(html);
 
@@ -565,29 +540,18 @@ export default defineProvider({
       const description = $(".description, [itemprop='description']").first().text().trim() || undefined;
       const img = $(".anime-poster img, .ani-grid__item-image img").first();
       const posterSrc = img.attr("data-original") || img.attr("src") || null;
-      let posterUrl: string | null = null;
-      if (posterSrc) {
-        if (posterSrc.startsWith("//")) posterUrl = `https:${posterSrc}`;
-        else if (posterSrc.startsWith("http")) posterUrl = posterSrc;
-        else posterUrl = `${baseUrl.replace(/\/+$/, "")}/${posterSrc.replace(/^\/+/, "")}`;
-      }
+      const posterUrl = resolveUrl(baseUrl, posterSrc);
 
-      const yearText = $("a[href*='/year/'], .anime-year").first().text().trim();
-      const yearMatch = yearText.match(/\b(19\d\d|20\d\d)\b/);
-      const year = yearMatch ? parseInt(yearMatch[1], 10) : undefined;
-
+      const year = parseYear($("a[href*='/year/'], .anime-year").first().text().trim());
       const genres = $("a[href*='/genre/'], a[href*='/genres/']")
         .map((_, el) => $(el).text().trim())
         .get()
         .filter(Boolean);
-
       const studios = $("a[href*='/studio/'], a[href*='/studios/']")
         .map((_, el) => $(el).text().trim())
         .get()
         .filter(Boolean);
-
-      const ratingText = $(".rating-value").first().text().trim();
-      const score = parseFloat(ratingText.replace(",", ".")) || undefined;
+      const score = parseFloatSafe($(".rating-value").first().text().trim());
 
       return {
         mediaRef: { ...mediaRef, id: pageUrl, title },
@@ -598,92 +562,47 @@ export default defineProvider({
         genres,
         studios,
         year,
-        score: !isNaN(score as number) ? score : undefined,
+        score,
       };
     } catch {
       return { mediaRef, title: mediaRef.title || "" };
     }
   },
 
-  async getHomeSections(context: ProviderContext): Promise<CatalogSection[]> {
+  async getHomeSections(context): Promise<CatalogSection[]> {
     const [popular, latest] = await Promise.all([
       this.getPopular!(1, 10, context).catch(() => []),
       this.getLatest!(1, 10, context).catch(() => []),
     ]);
     const sections: CatalogSection[] = [];
-    if (popular.length > 0) {
-      sections.push({ title: "Популярные онгоинги", items: popular });
-    }
-    if (latest.length > 0) {
-      sections.push({ title: "Последние обновления", items: latest });
-    }
+    if (popular.length > 0) sections.push({ title: "Популярные онгоинги", items: popular });
+    if (latest.length > 0) sections.push({ title: "Последние обновления", items: latest });
     return sections;
   },
 
-  async getPopular(page: number, pageSize: number, context: ProviderContext): Promise<CatalogMediaItem[]> {
-    const baseUrl = await getEffectiveBaseUrl(context);
-    try {
-      const res = await context.fetch(`${baseUrl.replace(/\/+$/, "")}/anime?sort=rating&page=${page}`, {
-        headers: {
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "User-Agent": DEFAULT_USER_AGENT,
-          Referer: baseUrl,
-        },
-      });
-      if (!res.ok) return [];
-      const html = await res.text();
-      return parseGridItems(html, baseUrl).slice(0, pageSize);
-    } catch {
-      return [];
-    }
+  async getPopular(page, pageSize, context): Promise<CatalogMediaItem[]> {
+    const fetched = await fetchFromMirrors(`anime?sort=rating&page=${page}`, context);
+    if (!fetched) return [];
+    return parseGridItems(fetched.html, fetched.baseUrl).slice(0, pageSize);
   },
 
-  async getLatest(page: number, pageSize: number, context: ProviderContext): Promise<CatalogMediaItem[]> {
-    const baseUrl = await getEffectiveBaseUrl(context);
-    try {
-      const res = await context.fetch(`${baseUrl.replace(/\/+$/, "")}/anime?sort=updated&page=${page}`, {
-        headers: {
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "User-Agent": DEFAULT_USER_AGENT,
-          Referer: baseUrl,
-        },
-      });
-      if (!res.ok) return [];
-      const html = await res.text();
-      return parseGridItems(html, baseUrl).slice(0, pageSize);
-    } catch {
-      return [];
-    }
+  async getLatest(page, pageSize, context): Promise<CatalogMediaItem[]> {
+    const fetched = await fetchFromMirrors(`anime?sort=updated&page=${page}`, context);
+    if (!fetched) return [];
+    return parseGridItems(fetched.html, fetched.baseUrl).slice(0, pageSize);
   },
 
-  async getPoster(mediaRef: MediaRef, context: ProviderContext): Promise<string | null> {
+  async getPoster(mediaRef, context): Promise<string | null> {
     const rawTitle = mediaRef.title || "";
     if (!rawTitle.trim()) return null;
     const cleanTitle = cleanForSearch(rawTitle);
-    const baseUrl = await getEffectiveBaseUrl(context);
 
-    try {
-      const searchUrl = `${baseUrl.replace(/\/+$/, "")}/search/anime?q=${encodeURIComponent(cleanTitle || rawTitle)}`;
-      const searchRes = await context.fetch(searchUrl, {
-        headers: {
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "User-Agent": DEFAULT_USER_AGENT,
-          Referer: baseUrl,
-        },
-      });
-      if (!searchRes.ok) return null;
-      const html = await searchRes.text();
-      const $ = loadHtml(html);
-      const posterEl = $(".ani-grid__item-image img, .anime-grid-lazy img, [data-original]").first();
-      const posterSrc = posterEl.attr("data-original") || posterEl.attr("src") || null;
-      if (posterSrc) {
-        if (posterSrc.startsWith("//")) return `https:${posterSrc}`;
-        if (posterSrc.startsWith("http")) return posterSrc;
-        return `${baseUrl.replace(/\/+$/, "")}/${posterSrc.replace(/^\/+/, "")}`;
-      }
-    } catch {
-      return null;
-    }
-    return null;
+    const fetched = await fetchFromMirrors(`search/anime?q=${encodeURIComponent(cleanTitle || rawTitle)}`, context);
+    if (!fetched) return null;
+
+    const $ = loadHtml(fetched.html);
+    const posterEl = $(".ani-grid__item-image img, .anime-grid-lazy img, [data-original]").first();
+    const posterSrc = posterEl.attr("data-original") || posterEl.attr("src") || null;
+    return resolveUrl(fetched.baseUrl, posterSrc);
   },
 });

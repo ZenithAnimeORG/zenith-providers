@@ -1,16 +1,13 @@
 import { defineProvider } from "@zenith/sdk/provider";
 import { loadHtml } from "@zenith/sdk/dom";
-import {
-  CatalogMediaDetails,
-  CatalogMediaItem,
-  CatalogSearchResult,
+import type {
   MediaRef,
+  ProviderContext,
   ProviderEpisode,
   ProviderMediaStream,
   ProviderTranslationType,
   ProviderVideoSource,
-} from "@zenith/sdk/models";
-import { ProviderContext } from "@zenith/sdk/broker";
+} from "@zenith/sdk";
 import CryptoJS from "crypto-js";
 import "@zenith/sdk/dispatcher";
 
@@ -572,129 +569,7 @@ export default defineProvider({
     return null;
   },
 
-  async getSearch(
-    query: string,
-    page: number,
-    pageSize: number,
-    context: ProviderContext
-  ): Promise<CatalogSearchResult> {
-    const cleanTitle = (query || "").trim();
-    if (!cleanTitle) return { items: [], hasNextPage: false };
-
-    const mode = await getProviderMode(context);
-    if (mode === "SCRAPING") {
-      try {
-        const url = `https://kodik.info/search?title=${encodeURIComponent(cleanTitle)}`;
-        const res = await context.fetch(url, { headers: { "User-Agent": USER_AGENT } });
-        if (res.ok) {
-          const html = await res.text();
-          const $ = loadHtml(html);
-          const scrapedItems: CatalogMediaItem[] = [];
-          const seen = new Set<string>();
-          $(".serial-item, .movie-item, a[href*='/serial/'], a[href*='/video/']").each((_, el) => {
-            const link = $(el).is("a") ? $(el) : $(el).find("a").first();
-            const href = link.attr("href") || "";
-            const title = $(el).find(".title, .name").text().trim() || link.text().trim();
-            const poster = $(el).find("img").attr("src") || "";
-            const idMatch = href.match(/\/(serial|video)\/([^./?]+)/);
-            if (title && idMatch && !seen.has(idMatch[2])) {
-              seen.add(idMatch[2]);
-              scrapedItems.push({
-                mediaRef: { id: idMatch[2], title },
-                title,
-                posterUrl: poster ? (poster.startsWith("http") ? poster : `https:${poster}`) : null,
-              });
-            }
-          });
-          if (scrapedItems.length > 0) {
-            return {
-              items: scrapedItems.slice(0, pageSize),
-              hasNextPage: scrapedItems.length > pageSize,
-            };
-          }
-        }
-      } catch (e: any) {
-        context.logger?.warn?.(`Kodik scraping search fallback: ${e?.message || e}`);
-      }
-    }
-
-    const results = await searchKodik({ title: cleanTitle, limit: pageSize }, context);
-    const seen = new Set<string>();
-    const items: CatalogMediaItem[] = [];
-
-    for (const r of results) {
-      const shikiId = r.shikimori_id ? String(r.shikimori_id) : null;
-      const key = shikiId || r.title;
-      if (seen.has(key)) continue;
-      seen.add(key);
-
-      const title = r.title || r.material_data?.title || r.material_data?.anime_title || cleanTitle;
-      const rawPoster = r.material_data?.poster_url || r.material_data?.anime_poster_url || null;
-      const posterUrl = rawPoster ? (rawPoster.startsWith("//") ? "https:" + rawPoster : rawPoster) : null;
-      const score = r.material_data?.shikimori_rating != null ? Number(r.material_data.shikimori_rating) : null;
-      const year = r.year != null ? parseInt(String(r.year), 10) : (r.material_data?.year != null ? parseInt(String(r.material_data.year), 10) : null);
-      const totalEpisodes = r.material_data?.episodes_total != null ? parseInt(String(r.material_data.episodes_total), 10) : (r.episodes_count != null ? parseInt(String(r.episodes_count), 10) : null);
-
-      items.push({
-        mediaRef: {
-          id: shikiId ? `shikimori:${shikiId}` : String(r.id),
-          title,
-          ...(shikiId ? { externalIds: { shikimori: shikiId } } : {}),
-        },
-        title,
-        originalTitle: r.title_orig || null,
-        posterUrl,
-        score: isNaN(score as number) ? null : score,
-        year: isNaN(year as number) ? null : year,
-        totalEpisodes: isNaN(totalEpisodes as number) ? null : totalEpisodes,
-      });
-    }
-
-    return {
-      items,
-      hasNextPage: items.length >= pageSize,
-    };
-  },
-
-  async getDetails(mediaRef: MediaRef, context: ProviderContext): Promise<CatalogMediaDetails> {
-    let shikiId: number | null = null;
-    if (mediaRef.externalIds?.shikimori) {
-      const parsed = parseInt(String(mediaRef.externalIds.shikimori), 10);
-      if (!isNaN(parsed) && parsed > 0) shikiId = parsed;
-    } else if (mediaRef.id.startsWith("shikimori:")) {
-      const raw = mediaRef.id.substring("shikimori:".length).split(":").pop();
-      const parsed = parseInt(raw || "", 10);
-      if (!isNaN(parsed) && parsed > 0) shikiId = parsed;
-    }
-
-    const results = shikiId != null
-      ? await searchKodik({ shikimoriId: shikiId }, context)
-      : await searchKodik({ title: mediaRef.title }, context);
-
-    const first = results[0];
-    const mat = first?.material_data;
-    const title = first?.title || mat?.title || mat?.anime_title || mediaRef.title || "";
-    const rawPoster = mat?.poster_url || mat?.anime_poster_url || null;
-    const posterUrl = rawPoster ? (rawPoster.startsWith("//") ? "https:" + rawPoster : rawPoster) : null;
-    const score = mat?.shikimori_rating != null ? Number(mat.shikimori_rating) : undefined;
-    const year = first?.year != null ? parseInt(String(first.year), 10) : undefined;
-    const episodesCount = mat?.episodes_total != null ? parseInt(String(mat.episodes_total), 10) : undefined;
-    const genres = Array.isArray(mat?.genres) ? mat.genres : [];
-
-    return {
-      mediaRef,
-      title,
-      originalTitle: first?.title_orig || undefined,
-      description: mat?.description || mat?.anime_description || undefined,
-      posterUrl: posterUrl || undefined,
-      score: !isNaN(score as number) ? score : undefined,
-      year: !isNaN(year as number) ? year : undefined,
-      episodesCount: !isNaN(episodesCount as number) ? episodesCount : undefined,
-      genres,
-    };
-  },
-
-  async canExtractStream(extractorNameOrUrl: string, urlOrContext?: any, maybeContext?: any) {
+  async canExtractStream(extractorNameOrUrl: string, urlOrContext?: any, _maybeContext?: any) {
     const url = (typeof urlOrContext === "string" ? urlOrContext : extractorNameOrUrl) || "";
     const low = url.toLowerCase();
     return low.includes("kodik") || low.includes("kodikplayer");
@@ -704,6 +579,10 @@ export default defineProvider({
     const url = (typeof urlOrContext === "string" ? urlOrContext : extractorNameOrUrl) || "";
     const ctx = (maybeContext ?? (refererOrContext && typeof refererOrContext === "object" && "fetch" in refererOrContext ? refererOrContext : urlOrContext)) as ProviderContext;
     return this.resolveEpisode!({ number: 1, url }, ctx);
+  },
+
+  async resolveStream(extractorName: string, url: string, context: ProviderContext) {
+    return this.extractStream!(extractorName, url, null, context);
   },
 });
 

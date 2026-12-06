@@ -1,16 +1,20 @@
 {
   "name": "zenith-providers",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "description": "Zenith Official Media Providers Repository",
   "type": "module",
   "scripts": {
-    "build": "node tools/build_providers.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "zenith-sdk build --providers-dir providers --define-env __ZENITH_KODIK_TOKEN__=KODIK_TOKEN,__ZENITH_KODIK_FALLBACK_TOKENS__=KODIK_FALLBACK_TOKENS,__ZENITH_YUMMY_PUBLIC_TOKEN__=YUMMY_PUBLIC_TOKEN,__ZENITH_YUMMY_PRIVATE_TOKEN__=YUMMY_PRIVATE_TOKEN,__ZENITH_ANIME_SKIP_CLIENT_ID__=ANIME_SKIP_CLIENT_ID,__ZENITH_OPENSUBTITLES_API_KEY__=OPENSUBTITLES_API_KEY,__ZENITH_THEINTRODB_API_KEY__=THEINTRODB_API_KEY",
     "test": "vitest run",
-    "package": "node tools/build_providers.mjs && node tools/package_providers.mjs",
-    "verify": "node tools/verify_providers.mjs"
+    "package": "npm run build && zenith-sdk package --providers-dir providers --out build/distributions",
+    "verify": "zenith-sdk verify build/distributions",
+    "index": "zenith-sdk index --repo-dir build/distributions --output build/distributions/index.json --base-url https://zenithanimeorg.github.io/zenith-providers",
+    "smoke": "node tools/live_smoke.mjs",
+    "ci": "npm run typecheck && npm test && npm run package && npm run verify && npm run index"
   },
   "dependencies": {
-    "@zenith/sdk": "file:./vendor/zenith-sdk-0.1.0.tgz",
+    "@zenith/sdk": "file:vendor/zenith-sdk-0.1.0.tgz",
     "crypto-js": "^4.2.0"
   },
   "devDependencies": {

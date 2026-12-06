@@ -9,7 +9,7 @@ import providerExport, {
   getEffectiveBaseUrl,
   parseGridItems,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk/broker";
+import { ProviderContext } from "@zenith/sdk";
 
 const provider = providerExport.definition;
 
@@ -287,10 +287,15 @@ describe("AnimeGO Provider (TypeScript)", () => {
 
       const res = await provider.test!(mockContext);
       expect(res.success).toBe(false);
-      expect(res.error).toContain("502");
+      expect((res as { error?: string }).error).toContain("502");
     });
 
     it("returns probe status with base URL", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () => "<html></html>",
+      });
       const status = await provider.probeStatus!(mockContext);
       expect(status.status).toBe("OK");
       expect(status.isOperational).toBe(true);

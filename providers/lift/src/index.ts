@@ -1,16 +1,13 @@
 import { defineProvider } from "@zenith/sdk/provider";
-import {
-  CatalogMediaDetails,
-  CatalogMediaItem,
-  CatalogSearchResult,
+import type {
   MediaRef,
+  ProviderContext,
   ProviderEpisode,
   ProviderMediaStream,
   ProviderSubtitle,
   ProviderTranslationType,
   ProviderVideoSource,
-} from "@zenith/sdk/models";
-import { ProviderContext } from "@zenith/sdk/broker";
+} from "@zenith/sdk";
 import "@zenith/sdk/dispatcher";
 
 export const BASIC_AUTH_HEADER = "Basic bGlmdDE6bGlmdDE=";
@@ -339,78 +336,19 @@ export default defineProvider({
     }
   },
 
-  async getSubtitleDownloadLink(fileId, context) {
+  async getSubtitleDownloadLink(fileId, _context) {
     const numId = Number(fileId);
     return (
-      subtitleUrlCache.get(!isNaN(numId) ? numId : -1) ??
+      subtitleUrlCache.get(!Number.isNaN(numId) ? numId : -1) ??
       subtitleUrlCache.get(fileId as any) ??
       null
     );
   },
 
-  async getSearch(
-    query: string,
-    page: number,
-    pageSize: number,
-    context: ProviderContext
-  ): Promise<CatalogSearchResult> {
-    const cleanTitle = (query || "").trim();
-    if (!cleanTitle) return { items: [], hasNextPage: false };
-    try {
-      const searchRes = await fetchFromMirrors(`search?q=${encodeURIComponent(cleanTitle)}`, context);
-      const candidates = searchRes?.items || [];
-      const items: CatalogMediaItem[] = candidates.map((c: any) => {
-        const poster = c.poster || c.poster_url || c.image || c.cover || null;
-        const year = c.year != null ? parseInt(String(c.year), 10) : null;
-        return {
-          mediaRef: {
-            id: String(c.id),
-            title: c.name || cleanTitle,
-          },
-          title: c.name || cleanTitle,
-          originalTitle: c.origin_name || null,
-          posterUrl: poster,
-          year: isNaN(year as number) ? null : year,
-        };
-      });
-      return {
-        items,
-        hasNextPage: false,
-      };
-    } catch {
-      return { items: [], hasNextPage: false };
-    }
-  },
-
-  async getDetails(mediaRef: MediaRef, context: ProviderContext): Promise<CatalogMediaDetails> {
-    let playlist: any = null;
-    if (mediaRef.id && !isNaN(parseInt(mediaRef.id, 10))) {
-      try {
-        playlist = await fetchFromMirrors(`playlist?id=${mediaRef.id}`, context);
-      } catch {
-        playlist = null;
-      }
-    }
-    if (!playlist && mediaRef.title) {
-      try {
-        const searchRes = await fetchFromMirrors(`search?q=${encodeURIComponent(mediaRef.title)}`, context);
-        const candidates = searchRes?.items || [];
-        const best = candidates.find((c: any) => c.name === mediaRef.title) || candidates[0];
-        if (best?.id) {
-          playlist = await fetchFromMirrors(`playlist?id=${best.id}`, context);
-        }
-      } catch {
-        playlist = null;
-      }
-    }
-    const title = playlist?.title || mediaRef.title || "";
-    const poster = playlist?.poster || playlist?.poster_url || playlist?.image || playlist?.cover || null;
-    return {
-      mediaRef,
-      title,
-      posterUrl: poster,
-      description: playlist?.description || undefined,
-    };
+  async getSubtitles(mediaRef, episodeNumber, context) {
+    const title = mediaRef.title?.trim();
+    if (!title) return [];
+    return this.searchSubtitles!(title, "ru,en", episodeNumber, null, context);
   },
 
   async getPoster(mediaRef, context) {

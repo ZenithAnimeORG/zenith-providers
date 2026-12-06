@@ -1,11 +1,7 @@
-.gradle/
 build/
-!gradle/wrapper/gradle-wrapper.jar
 .idea/
 *.iml
-.kotlin/
 __pycache__/
 *.pyc
 node_modules/
 **/dist/
-local.properties

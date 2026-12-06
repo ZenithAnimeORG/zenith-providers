@@ -1,0 +1,15 @@
+{
+  "name": "Anixart Importer",
+  "description": "Import watchlists and bookmarks exported from the Anixart app (CSV/JSON)",
+  "pros": [
+    "Fast migration of all watchlists",
+    "Preserves watch statuses, scores, and episode progress"
+  ],
+  "cons": [
+    "Requires exporting a backup file from Anixart first"
+  ],
+  "highlights": [
+    "Offline file import without account credentials",
+    "Accurate watch status mapping"
+  ]
+}

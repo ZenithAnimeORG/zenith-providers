@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import providerExport, { resolveIdentifiers, extractMalId } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk/broker";
+import { ProviderContext } from "@zenith/sdk";
 
 const provider = providerExport.definition;
 
@@ -269,7 +269,7 @@ describe("TheIntroDB Provider (TypeScript)", () => {
 
       const result = await provider.test!(mockContext);
       expect(result.success).toBe(false);
-      expect(result.error).toContain("404");
+      expect((result as { error?: string }).error).toContain("404");
     });
 
     it("reports test failure on unexpected 500 server error", async () => {
@@ -281,7 +281,7 @@ describe("TheIntroDB Provider (TypeScript)", () => {
 
       const result = await provider.test!(mockContext);
       expect(result.success).toBe(false);
-      expect(result.error).toContain("HTTP error 500");
+      expect((result as { error?: string }).error).toContain("HTTP error 500");
     });
 
     it("returns valid probe status info", async () => {

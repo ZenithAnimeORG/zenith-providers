@@ -1,16 +1,12 @@
 import { defineProvider } from "@zenith/sdk/provider";
-import {
-  CatalogMediaDetails,
-  CatalogMediaItem,
-  CatalogSearchResult,
-  CatalogSection,
+import type {
   MediaRef,
+  ProviderContext,
   ProviderEpisode,
   ProviderMediaStream,
   ProviderTranslationType,
   ProviderVideoSource,
-} from "@zenith/sdk/models";
-import { ProviderContext } from "@zenith/sdk/broker";
+} from "@zenith/sdk";
 import { loadHtml } from "@zenith/sdk/dom";
 import CryptoJS from "crypto-js";
 import "@zenith/sdk/dispatcher";
@@ -252,8 +248,8 @@ export async function getAuthCookies(
       if (rawSetCookie) {
         const cookies = rawSetCookie
           .split(/,\s*(?=[a-zA-Z0-9_-]+=)/)
-          .map((c) => c.split(";")[0].trim())
-          .filter((c) => c.startsWith("dle_"))
+          .map((c: string) => c.split(";")[0].trim())
+          .filter((c: string) => c.startsWith("dle_"))
           .join("; ");
         if (cookies) {
           try {
@@ -381,49 +377,6 @@ export async function fetchWithMirror(
   throw lastError || new Error(`Все зеркала HDRezka недоступны для ${pathOrUrl}`);
 }
 
-export function parseInlineItems(html: string, mirror: string): CatalogMediaItem[] {
-  if (!html) return [];
-  const $ = loadHtml(html);
-  const elements = $(".b-content__inline_item");
-  const items: CatalogMediaItem[] = [];
-
-  elements.each((_, el) => {
-    const $el = $(el);
-    const link = $el.find(".b-content__inline_item-link a").first().length
-      ? $el.find(".b-content__inline_item-link a").first()
-      : $el.find("a").first();
-    const href = link.attr("href") || "";
-    const title = link.text().trim();
-    if (!title && !href) return;
-
-    const img = $el.find("img").first();
-    const rawImg = img.attr("src") || img.attr("data-src") || null;
-    let posterUrl: string | null = null;
-    if (rawImg) {
-      if (rawImg.startsWith("//")) posterUrl = `https:${rawImg}`;
-      else if (rawImg.startsWith("/")) posterUrl = `https://${mirror}${rawImg}`;
-      else posterUrl = rawImg;
-    }
-
-    const misc = $el.find(".b-content__inline_item-misc").text().trim();
-    const yearMatch = misc.match(/\b(19\d\d|20\d\d)\b/);
-    const year = yearMatch ? parseInt(yearMatch[1], 10) : null;
-
-    items.push({
-      mediaRef: {
-        id: href,
-        title,
-      },
-      title,
-      posterUrl,
-      score: null,
-      year,
-    });
-  });
-
-  return items;
-}
-
 export default defineProvider({
   async test(context) {
     const start = Date.now();
@@ -461,7 +414,7 @@ export default defineProvider({
       isOperational: true,
       details: {
         mirror,
-        hasAuth: Boolean(authCookies || login),
+        hasAuth: String(Boolean(authCookies || login)),
       },
       latencyMs: Date.now() - start,
     };
@@ -705,138 +658,6 @@ export default defineProvider({
     }
 
     return streams.sort((a, b) => getQualityWeight(b.quality || "") - getQualityWeight(a.quality || ""));
-  },
-
-  async getSearch(query, page, pageSize, context) {
-    const cleanQuery = cleanForSearch(query || "");
-    if (!cleanQuery) return { items: [], hasNextPage: false };
-
-    const mode = await getProviderMode(context);
-    if (mode === "API") {
-      try {
-        const ajaxPath = `engine/ajax/search.php?q=${encodeURIComponent(cleanQuery)}`;
-        const { text, mirror } = await fetchWithMirror(ajaxPath, context);
-        const items = parseInlineItems(text, mirror);
-        if (items.length > 0) {
-          return {
-            items: items.slice(0, pageSize),
-            hasNextPage: items.length >= pageSize,
-          };
-        }
-      } catch {
-        // Fallback to scraping
-      }
-    }
-
-    try {
-      const searchPath = `search/?do=search&subaction=search&q=${encodeURIComponent(cleanQuery)}&page=${page}`;
-      const { text, mirror } = await fetchWithMirror(searchPath, context);
-      const items = parseInlineItems(text, mirror);
-      return {
-        items,
-        hasNextPage: items.length >= pageSize,
-      };
-    } catch {
-      return { items: [], hasNextPage: false };
-    }
-  },
-
-  async getHomeSections(context: ProviderContext): Promise<CatalogSection[]> {
-    try {
-      const popRes = await fetchWithMirror("films/best/", context);
-      const popItems = parseInlineItems(popRes.text, popRes.mirror);
-      const latestRes = await fetchWithMirror("new/", context);
-      const latestItems = parseInlineItems(latestRes.text, latestRes.mirror);
-      return [
-        { title: "Популярные фильмы и сериалы", items: popItems.slice(0, 20) },
-        { title: "Новинки", items: latestItems.slice(0, 20) },
-      ];
-    } catch {
-      return [];
-    }
-  },
-
-  async getPopular(page: number, pageSize: number, context: ProviderContext): Promise<CatalogMediaItem[]> {
-    try {
-      const { text, mirror } = await fetchWithMirror(`films/best/?page=${page}`, context);
-      return parseInlineItems(text, mirror).slice(0, pageSize);
-    } catch {
-      return [];
-    }
-  },
-
-  async getLatest(page: number, pageSize: number, context: ProviderContext): Promise<CatalogMediaItem[]> {
-    try {
-      const { text, mirror } = await fetchWithMirror(`new/?page=${page}`, context);
-      return parseInlineItems(text, mirror).slice(0, pageSize);
-    } catch {
-      return [];
-    }
-  },
-
-  async getDetails(mediaRef, context) {
-    let pageHtml: string | null = null;
-    let activeMirror = await getEffectiveMirror(context);
-
-    if (mediaRef.id && (mediaRef.id.startsWith("http") || mediaRef.id.includes("/"))) {
-      try {
-        const res = await fetchWithMirror(mediaRef.id, context);
-        pageHtml = res.text;
-        activeMirror = res.mirror;
-      } catch {
-        pageHtml = null;
-      }
-    }
-
-    if (!pageHtml) {
-      const cleanName = cleanForSearch(mediaRef.title || "");
-      if (cleanName) {
-        try {
-          const searchPath = `search/?do=search&subaction=search&q=${encodeURIComponent(cleanName)}`;
-          const { text, mirror } = await fetchWithMirror(searchPath, context);
-          const $ = loadHtml(text);
-          const firstLink = $(".b-content__inline_item a").first().attr("href");
-          if (firstLink) {
-            const res = await fetchWithMirror(firstLink, context);
-            pageHtml = res.text;
-            activeMirror = res.mirror;
-          }
-        } catch {
-          pageHtml = null;
-        }
-      }
-    }
-
-    if (!pageHtml) {
-      return {
-        mediaRef,
-        title: mediaRef.title || "",
-      };
-    }
-
-    const $ = loadHtml(pageHtml);
-    const title = $(".b-post__title h1").text().trim() || mediaRef.title || "";
-    const origTitle = $(".b-post__origtitle").text().trim() || null;
-    const desc = $(".b-post__description_text").text().trim() || null;
-    const img = $(".b-sidecover img").first();
-    const rawImg = img.attr("src") || img.attr("data-src") || null;
-    let posterUrl: string | null = null;
-    if (rawImg) {
-      if (rawImg.startsWith("//")) posterUrl = `https:${rawImg}`;
-      else if (rawImg.startsWith("/")) posterUrl = `https://${activeMirror}${rawImg}`;
-      else posterUrl = rawImg;
-    }
-
-    return {
-      mediaRef: {
-        ...mediaRef,
-        title,
-      },
-      title,
-      originalTitle: origTitle,
-      description: desc,
-      posterUrl,
-    };
   },
 
   async getPoster(mediaRef, context) {

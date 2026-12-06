@@ -1,18 +1,24 @@
 import { defineProvider } from "@zenith/sdk/provider";
 import { loadHtml } from "@zenith/sdk/dom";
-import {
+import type {
   CatalogMediaDetails,
   CatalogMediaItem,
   CatalogSearchResult,
   CatalogSection,
+  FilterGroup,
   MediaRef,
+  ProviderContext,
   ProviderEpisode,
   ProviderMediaStream,
   ProviderTorrentSource,
   ProviderVideoSource,
-} from "@zenith/sdk/models";
-import { ProviderContext } from "@zenith/sdk/broker";
+} from "@zenith/sdk";
 import "@zenith/sdk/dispatcher";
+import { runProbe, runTest } from "../../../shared/probe.js";
+import { parseIntSafe, parseYear } from "../../../shared/media.js";
+import { titleSimilarity } from "../../../shared/text.js";
+
+const USER_AGENT = "Zenith-App/1.1.0";
 
 export async function getProviderMode(context: ProviderContext): Promise<"API" | "SCRAPING"> {
   const mode = (await context.getSetting("providerMode"))?.trim();
@@ -48,7 +54,7 @@ export function normalizeUrl(url: string | null | undefined, baseDomain: string)
 export function buildAniLibriaMagnet(
   infoHash: string,
   displayName?: string,
-  trackers: string[] = DEFAULT_ANILIBRIA_TRACKERS
+  trackers: string[] = DEFAULT_ANILIBRIA_TRACKERS,
 ): string {
   let uri = `magnet:?xt=urn:btih:${infoHash.toLowerCase()}`;
   if (displayName) {
@@ -81,6 +87,7 @@ export interface AniLibriaRelease {
   id: number | string;
   name?: {
     main?: string;
+    russian?: string;
     english?: string;
     alternative?: string;
   };
@@ -91,6 +98,12 @@ export interface AniLibriaRelease {
   };
   alias?: string;
   code?: string;
+  description?: string;
+  season?: { year?: number | string };
+  year?: number | string;
+  episodes_total?: number | string;
+  genres?: Array<string | { name?: string }>;
+  status?: { code?: string; description?: string };
   poster?: {
     src?: string;
     preview?: string;
@@ -156,23 +169,76 @@ export function parseReleasesPayload(json: any): AniLibriaRelease[] {
   if (json.data && typeof json.data === "object" && !Array.isArray(json.data)) {
     return [json.data];
   }
-  if (typeof json === "object" && (json.id != null || json.code || json.name || json.names || json.episodes || json.torrents)) {
+  if (
+    typeof json === "object" &&
+    (json.id != null || json.code || json.name || json.names || json.episodes || json.torrents)
+  ) {
     return [json];
   }
   return [];
 }
 
+function extractReleasePoster(rel: AniLibriaRelease, baseDomain: string): string | null {
+  const rawPoster =
+    rel.poster?.optimized?.preview ||
+    rel.poster?.preview ||
+    rel.poster?.src ||
+    rel.posters?.original?.url ||
+    rel.posters?.medium?.url;
+  return normalizeUrl(rawPoster, baseDomain);
+}
+
+function extractReleaseTitle(rel: AniLibriaRelease): string {
+  return rel.name?.russian || rel.name?.main || rel.names?.ru || rel.name?.english || rel.names?.en || rel.code || "";
+}
+
+function mapReleaseToCatalogItem(rel: AniLibriaRelease, baseDomain: string): CatalogMediaItem {
+  const id = String(rel.id ?? rel.code ?? "");
+  const title = extractReleaseTitle(rel);
+  const originalTitle = rel.name?.english || rel.names?.en || null;
+  const year = parseYear(rel.year ?? rel.season?.year) ?? null;
+  const totalEpisodes = parseIntSafe(rel.episodes_total) ?? null;
+
+  return {
+    mediaRef: {
+      id,
+      title,
+      alternateTitles: [rel.code, rel.alias, rel.name?.english, rel.names?.en].filter(
+        (x): x is string => typeof x === "string" && x.length > 0,
+      ),
+    },
+    title,
+    originalTitle,
+    posterUrl: extractReleasePoster(rel, baseDomain),
+    score: null,
+    year,
+    totalEpisodes,
+  };
+}
+
+function rankReleases(releases: AniLibriaRelease[], queryTitle: string): AniLibriaRelease[] {
+  if (releases.length <= 1 || !queryTitle.trim()) return releases;
+  return [...releases].sort((a, b) => {
+    const scoreOf = (r: AniLibriaRelease) => {
+      const names = [r.name?.main, r.name?.russian, r.name?.english, r.names?.ru, r.names?.en].filter(
+        (x): x is string => typeof x === "string" && x.length > 0,
+      );
+      return names.reduce((max, n) => Math.max(max, titleSimilarity(queryTitle, n)), 0);
+    };
+    return scoreOf(b) - scoreOf(a);
+  });
+}
+
 export function mapEpisodesToVideoSource(
   release: AniLibriaRelease,
-  baseDomain: string
+  baseDomain: string,
 ): ProviderVideoSource | null {
   const episodes: ProviderEpisode[] = [];
 
-  // 1. v1 format: release.episodes
   if (Array.isArray(release.episodes) && release.episodes.length > 0) {
     for (const ep of release.episodes) {
-      const parsedNum = typeof ep.ordinal === "number" ? ep.ordinal : parseInt(String(ep.ordinal ?? ""), 10);
-      const num = !isNaN(parsedNum) ? parsedNum : 1;
+      const parsedNum = typeof ep.ordinal === "number" ? ep.ordinal : Number.parseInt(String(ep.ordinal ?? ""), 10);
+      const num = !Number.isNaN(parsedNum) ? parsedNum : 1;
       const hls1080 = normalizeUrl(ep.hls_1080, baseDomain);
       const hls720 = normalizeUrl(ep.hls_720, baseDomain);
       const hls480 = normalizeUrl(ep.hls_480, baseDomain);
@@ -194,11 +260,10 @@ export function mapEpisodesToVideoSource(
     }
   }
 
-  // 2. v3 format: release.player.list
   if (episodes.length === 0 && release.player?.list) {
     for (const [key, ep] of Object.entries(release.player.list)) {
-      const parsedKey = parseInt(key, 10);
-      const num = ep.episode ?? (!isNaN(parsedKey) ? parsedKey : 1);
+      const parsedKey = Number.parseInt(key, 10);
+      const num = ep.episode ?? (!Number.isNaN(parsedKey) ? parsedKey : 1);
       const fhd = normalizeUrl(ep.hls?.fhd, baseDomain);
       const hd = normalizeUrl(ep.hls?.hd, baseDomain);
       const sd = normalizeUrl(ep.hls?.sd, baseDomain);
@@ -221,7 +286,6 @@ export function mapEpisodesToVideoSource(
   }
 
   if (episodes.length === 0) return null;
-
   episodes.sort((a, b) => a.number - b.number);
 
   return {
@@ -234,38 +298,29 @@ export function mapEpisodesToVideoSource(
 
 export function mapTorrentsToSources(
   release: AniLibriaRelease,
-  baseDomain: string
+  _baseDomain: string,
 ): ProviderTorrentSource[] {
   if (!Array.isArray(release.torrents) || release.torrents.length === 0) {
     return [];
   }
 
-  const releaseTitle =
-    release.name?.main || release.names?.ru || release.name?.english || release.names?.en || "AniLibria";
-
+  const releaseTitle = extractReleaseTitle(release) || "AniLibria";
   const sources: ProviderTorrentSource[] = [];
 
   for (const t of release.torrents) {
-    const seriesDesc =
-      t.series?.description || t.series?.value || t.series?.string || "Релиз";
-    const qualityStr =
-      t.quality?.description || t.quality?.value || t.quality?.string || "1080p";
-
+    const seriesDesc = t.series?.description || t.series?.value || t.series?.string || "Релиз";
+    const qualityStr = t.quality?.description || t.quality?.value || t.quality?.string || "1080p";
     const title = `${releaseTitle} [${seriesDesc}] (${qualityStr})`;
     const infoHash = t.hash?.toLowerCase() || null;
-    const magnetUri =
-      t.magnet || (infoHash ? buildAniLibriaMagnet(infoHash, title) : null);
-    const size = t.size || t.total_size || 0;
-    const seeders = t.seeders || 0;
-    const leechers = t.leechers || 0;
+    const magnetUri = t.magnet || (infoHash ? buildAniLibriaMagnet(infoHash, title) : null);
 
     sources.push({
       title,
       infoHash,
       magnetUri,
-      size,
-      seeders,
-      leechers,
+      size: t.size || t.total_size || 0,
+      seeders: t.seeders || 0,
+      leechers: t.leechers || 0,
       quality: qualityStr.includes("720") ? "720p" : "1080p",
       trackerName: "AniLibria",
       translationName: "AniLibria",
@@ -276,93 +331,89 @@ export function mapTorrentsToSources(
   return sources;
 }
 
+function collectQueries(mediaRef: MediaRef): string[] {
+  const queries: string[] = [];
+  if (mediaRef.title?.trim()) {
+    queries.push(mediaRef.title.trim());
+    const clean = cleanForSearch(mediaRef.title);
+    if (clean && clean !== mediaRef.title) queries.push(clean);
+  }
+  if (Array.isArray(mediaRef.alternateTitles)) {
+    for (const alt of mediaRef.alternateTitles) {
+      if (alt?.trim() && !queries.includes(alt.trim())) {
+        queries.push(alt.trim());
+        const clean = cleanForSearch(alt);
+        if (clean && !queries.includes(clean)) queries.push(clean);
+      }
+    }
+  }
+  return queries;
+}
+
 export default defineProvider({
   async test(context) {
-    const start = Date.now();
-    try {
+    return runTest(async () => {
       const baseApi = await getBaseApiUrl(context);
-      const url = `${baseApi}app/search/releases?query=Bocchi&limit=1`;
-      const res = await context.fetch(url, {
-        headers: {
-          "User-Agent": "Zenith-App/0.1.0",
-          Accept: "application/json",
-        },
+      const res = await context.fetch(`${baseApi}app/search/releases?query=Bocchi&limit=1`, {
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
       });
-      const latencyMs = Date.now() - start;
       if (res.status >= 200 && res.status < 400) {
         const json = await res.json().catch(() => null);
         const count = parseReleasesPayload(json).length;
-        return {
-          success: true,
-          message: `AniLibria API активен (найдено релизов: ${count})`,
-          latencyMs,
-        };
+        return { ok: true, message: `AniLibria API активен (найдено релизов: ${count})` };
       }
-      return {
-        success: false,
-        error: `AniLibria вернул статус HTTP ${res.status}`,
-        latencyMs,
-      };
-    } catch (e: any) {
-      return {
-        success: false,
-        error: `Ошибка подключения к AniLibria: ${e?.message || String(e)}`,
-        latencyMs: Date.now() - start,
-      };
-    }
+      return { ok: false, message: `AniLibria вернул статус HTTP ${res.status}` };
+    });
   },
 
   async probeStatus(context) {
-    const start = Date.now();
-    const baseApi = await getBaseApiUrl(context);
-    return {
-      status: "OK",
-      isOperational: true,
-      details: { baseUrl: baseApi },
-      latencyMs: Date.now() - start,
-    };
+    return runProbe(async () => {
+      const baseApi = await getBaseApiUrl(context);
+      const res = await context.fetch(`${baseApi}anime/releases/latest?limit=1`, {
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      });
+      if (res.ok) {
+        return { ok: true, status: "OK", details: { baseUrl: baseApi } };
+      }
+      return { ok: false, status: "ERROR", details: { baseUrl: baseApi }, message: `HTTP ${res.status}` };
+    });
   },
 
-  async getSources(
-    mediaRef: MediaRef,
-    context: ProviderContext,
-    episodeNumber?: number
-  ): Promise<ProviderVideoSource[]> {
-    const queries: string[] = [];
-    if (mediaRef.title?.trim()) {
-      queries.push(mediaRef.title.trim());
-      const clean = cleanForSearch(mediaRef.title);
-      if (clean && clean !== mediaRef.title) queries.push(clean);
-    }
-    if (Array.isArray(mediaRef.alternateTitles)) {
-      for (const alt of mediaRef.alternateTitles) {
-        if (alt?.trim() && !queries.includes(alt.trim())) {
-          queries.push(alt.trim());
-          const clean = cleanForSearch(alt);
-          if (clean && !queries.includes(clean)) queries.push(clean);
-        }
-      }
-    }
+  async getFilters(): Promise<FilterGroup[]> {
+    return [
+      {
+        name: "Каталог",
+        filters: [
+          {
+            type: "select",
+            id: "sort",
+            name: "Сортировка",
+            options: ["fresh_at_desc", "rating_desc", "year_desc"],
+            defaultIndex: 0,
+          },
+        ],
+      },
+    ];
+  },
 
+  async getSources(mediaRef, context, episodeNumber): Promise<ProviderVideoSource[]> {
+    const queries = collectQueries(mediaRef);
     const baseApi = await getBaseApiUrl(context);
     const baseDomain = getBaseDomain(baseApi);
 
     for (const query of queries) {
       try {
-        const searchUrl = `${baseApi}app/search/releases?query=${encodeURIComponent(query)}&limit=5`;
-        const res = await context.fetch(searchUrl, {
-          headers: { "User-Agent": "Zenith-App/0.1.0", Accept: "application/json" },
+        const res = await context.fetch(`${baseApi}app/search/releases?query=${encodeURIComponent(query)}&limit=5`, {
+          headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
         });
         if (!res.ok) continue;
 
-        const releases = parseReleasesPayload(await res.json());
+        const releases = rankReleases(parseReleasesPayload(await res.json()), mediaRef.title || query);
         for (let release of releases) {
-          // If episodes are missing, fetch full release
           if (!release.episodes?.length && !release.player?.list) {
             try {
-              const fullUrl = `${baseApi}anime/releases/${release.id}`;
-              const fullRes = await context.fetch(fullUrl, {
-                headers: { "User-Agent": "Zenith-App/0.1.0", Accept: "application/json" },
+              const fullRes = await context.fetch(`${baseApi}anime/releases/${release.id}`, {
+                headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
               });
               if (fullRes.ok) {
                 const fullPayload = await fullRes.json();
@@ -374,14 +425,14 @@ export default defineProvider({
                 }
               }
             } catch {
-              // proceed
+              // proceed with partial release
             }
           }
 
           const videoSource = mapEpisodesToVideoSource(release, baseDomain);
           if (videoSource) {
             if (episodeNumber != null) {
-              const filtered = videoSource.episodes.filter((e) => e.number === episodeNumber);
+              const filtered = videoSource.episodes.filter((e: ProviderEpisode) => e.number === episodeNumber);
               if (filtered.length > 0) {
                 return [{ ...videoSource, episodes: filtered }];
               }
@@ -389,30 +440,30 @@ export default defineProvider({
             return [videoSource];
           }
         }
-      } catch (e: any) {
-        context.logger.warn(`AniLibria search error for '${query}': ${e?.message || e}`);
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        context.logger.warn(`AniLibria search error for '${query}': ${msg}`);
       }
     }
 
     return [];
   },
 
-  async resolveEpisode(episode: ProviderEpisode, context: ProviderContext): Promise<ProviderMediaStream[]> {
+  async resolveEpisode(episode, context): Promise<ProviderMediaStream[]> {
     const baseApi = await getBaseApiUrl(context);
     const baseDomain = getBaseDomain(baseApi);
+    const headers = { Referer: `${baseDomain}/`, "User-Agent": USER_AGENT };
 
     const streams: ProviderMediaStream[] = [];
     if (episode.quality && typeof episode.quality === "object") {
-      for (const [qual, url] of Object.entries(episode.quality)) {
+      for (const [qual, rawUrl] of Object.entries(episode.quality)) {
+        const url = typeof rawUrl === "string" ? rawUrl : "";
         if (url) {
           streams.push({
             url,
             quality: qual,
             isHls: url.includes(".m3u8"),
-            headers: {
-              Referer: `${baseDomain}/`,
-              "User-Agent": "Zenith-App/0.1.0",
-            },
+            headers,
           });
         }
       }
@@ -423,37 +474,21 @@ export default defineProvider({
         url: episode.url,
         quality: "Auto",
         isHls: episode.url.includes(".m3u8"),
-        headers: {
-          Referer: `${baseDomain}/`,
-          "User-Agent": "Zenith-App/0.1.0",
-        },
+        headers,
       });
     }
 
     streams.sort((a, b) => {
-      const qa = parseInt(a.quality?.replace(/\D/g, "") || "0", 10);
-      const qb = parseInt(b.quality?.replace(/\D/g, "") || "0", 10);
+      const qa = Number.parseInt(a.quality?.replace(/\D/g, "") || "0", 10);
+      const qb = Number.parseInt(b.quality?.replace(/\D/g, "") || "0", 10);
       return qb - qa;
     });
 
     return streams;
   },
 
-  async searchTorrents(mediaRef: MediaRef, context: ProviderContext): Promise<ProviderTorrentSource[]> {
-    const queries: string[] = [];
-    if (mediaRef.title?.trim()) {
-      queries.push(mediaRef.title.trim());
-      const clean = cleanForSearch(mediaRef.title);
-      if (clean && clean !== mediaRef.title) queries.push(clean);
-    }
-    if (Array.isArray(mediaRef.alternateTitles)) {
-      for (const alt of mediaRef.alternateTitles) {
-        if (alt?.trim() && !queries.includes(alt.trim())) {
-          queries.push(alt.trim());
-        }
-      }
-    }
-
+  async searchTorrents(mediaRef, context): Promise<ProviderTorrentSource[]> {
+    const queries = collectQueries(mediaRef);
     const baseApi = await getBaseApiUrl(context);
     const baseDomain = getBaseDomain(baseApi);
     const results: ProviderTorrentSource[] = [];
@@ -461,19 +496,17 @@ export default defineProvider({
 
     for (const query of queries) {
       try {
-        const searchUrl = `${baseApi}app/search/releases?query=${encodeURIComponent(query)}&limit=5`;
-        const res = await context.fetch(searchUrl, {
-          headers: { "User-Agent": "Zenith-App/0.1.0", Accept: "application/json" },
+        const res = await context.fetch(`${baseApi}app/search/releases?query=${encodeURIComponent(query)}&limit=5`, {
+          headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
         });
         if (!res.ok) continue;
 
-        const releases = parseReleasesPayload(await res.json());
+        const releases = rankReleases(parseReleasesPayload(await res.json()), mediaRef.title || query);
         for (let release of releases) {
           if (!release.torrents?.length) {
             try {
-              const fullUrl = `${baseApi}anime/releases/${release.id}`;
-              const fullRes = await context.fetch(fullUrl, {
-                headers: { "User-Agent": "Zenith-App/0.1.0", Accept: "application/json" },
+              const fullRes = await context.fetch(`${baseApi}anime/releases/${release.id}`, {
+                headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
               });
               if (fullRes.ok) {
                 const fullPayload = await fullRes.json();
@@ -489,8 +522,7 @@ export default defineProvider({
             }
           }
 
-          const torrents = mapTorrentsToSources(release, baseDomain);
-          for (const t of torrents) {
+          for (const t of mapTorrentsToSources(release, baseDomain)) {
             const key = t.infoHash || t.magnetUri || t.title;
             if (!seenHashes.has(key)) {
               seenHashes.add(key);
@@ -500,41 +532,54 @@ export default defineProvider({
         }
 
         if (results.length > 0) break;
-      } catch (e: any) {
-        context.logger.warn(`AniLibria torrent search error for '${query}': ${e?.message || e}`);
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        context.logger.warn(`AniLibria torrent search error for '${query}': ${msg}`);
       }
     }
 
     return results;
   },
 
-  async getTorrentSources(
-    mediaRef: MediaRef,
-    episodeNumber: number,
-    context: ProviderContext
-  ): Promise<ProviderTorrentSource[]> {
+  async getTorrentSources(mediaRef, _episodeNumber, context): Promise<ProviderTorrentSource[]> {
     return this.searchTorrents!(mediaRef, context);
   },
 
-  async getSearch(query, page, pageSize, context) {
+  async getSearch(query, page, pageSize, context, filters): Promise<CatalogSearchResult> {
     const cleanQuery = cleanForSearch(query || "");
-    if (!cleanQuery) return { items: [], hasNextPage: false };
+    const safePage = Math.max(1, Math.floor(Number(page) || 1));
+    const safeSize = Math.max(1, Math.min(50, Math.floor(Number(pageSize) || 20)));
     const baseApi = await getBaseApiUrl(context);
     const baseDomain = getBaseDomain(baseApi);
+
+    if (!cleanQuery) {
+      const sort = typeof filters?.sort === "string" ? filters.sort : "fresh_at_desc";
+      try {
+        const res = await context.fetch(`${baseApi}anime/catalog/releases?sort=${encodeURIComponent(sort)}&page=${safePage}&limit=${safeSize}`, {
+          headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+        });
+        if (!res.ok) return { items: [], hasNextPage: false };
+        const items = parseReleasesPayload(await res.json()).map((rel) => mapReleaseToCatalogItem(rel, baseDomain));
+        return { items, hasNextPage: items.length >= safeSize };
+      } catch {
+        return { items: [], hasNextPage: false };
+      }
+    }
 
     const mode = await getProviderMode(context);
     if (mode === "SCRAPING") {
       try {
         const searchUrl = `${baseDomain}/pages/catalog.php?search=${encodeURIComponent(cleanQuery)}`;
-        const res = await context.fetch(searchUrl, {
-          headers: { "User-Agent": "Zenith-App/0.1.0" },
-        });
+        const res = await context.fetch(searchUrl, { headers: { "User-Agent": USER_AGENT } });
         if (res.ok) {
           const html = await res.text();
           const $ = loadHtml(html);
           const scrapedItems: CatalogMediaItem[] = [];
           const seenIds = new Set<string>();
-          const nodes = $(".good-item, .catalog-entry").length > 0 ? $(".good-item, .catalog-entry") : $("a[href*='/release/']");
+          const nodes =
+            $(".good-item, .catalog-entry").length > 0
+              ? $(".good-item, .catalog-entry")
+              : $("a[href*='/release/']");
           nodes.each((_, el) => {
             const link = $(el).is("a") ? $(el) : $(el).find("a[href*='/release/']").first();
             const href = link.attr("href") || "";
@@ -552,76 +597,42 @@ export default defineProvider({
           });
           if (scrapedItems.length > 0) {
             return {
-              items: scrapedItems.slice(0, pageSize),
-              hasNextPage: scrapedItems.length > pageSize,
+              items: scrapedItems.slice(0, safeSize),
+              hasNextPage: scrapedItems.length > safeSize,
             };
           }
         }
-      } catch (e: any) {
-        context.logger?.warn?.(`AniLibria scraping search fallback: ${e?.message || e}`);
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        context.logger?.warn?.(`AniLibria scraping search fallback: ${msg}`);
       }
     }
 
     try {
-      const searchUrl = `${baseApi}app/search/releases?query=${encodeURIComponent(cleanQuery)}&limit=${pageSize}`;
-      const res = await context.fetch(searchUrl, {
-        headers: { "User-Agent": "Zenith-App/0.1.0", Accept: "application/json" },
+      const res = await context.fetch(`${baseApi}app/search/releases?query=${encodeURIComponent(cleanQuery)}&limit=${safeSize}`, {
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
       });
       if (!res.ok) return { items: [], hasNextPage: false };
 
-      const releases = parseReleasesPayload(await res.json());
-      const items: CatalogMediaItem[] = releases.map((rel: any) => {
-        const id = String(rel.id ?? rel.code ?? "");
-        const title = rel.name?.russian || rel.name?.main || rel.names?.ru || rel.code || "";
-        const originalTitle = rel.name?.english || rel.names?.en || null;
-        const rawPoster =
-          rel.poster?.optimized?.preview ||
-          rel.poster?.preview ||
-          rel.poster?.src ||
-          rel.posters?.original?.url ||
-          rel.posters?.medium?.url;
-        const posterUrl = normalizeUrl(rawPoster, baseDomain);
-        const year = rel.season?.year != null ? parseInt(String(rel.season.year), 10) : null;
-        const totalEpisodes = rel.episodes_total != null ? parseInt(String(rel.episodes_total), 10) : null;
-
-        return {
-          mediaRef: {
-            id,
-            title,
-            alternateTitles: [rel.code, rel.name?.english, rel.names?.en].filter(Boolean),
-          },
-          title,
-          originalTitle,
-          posterUrl,
-          score: null,
-          year: isNaN(year as number) ? null : year,
-          totalEpisodes: isNaN(totalEpisodes as number) ? null : totalEpisodes,
-        };
-      });
-
-      return {
-        items,
-        hasNextPage: items.length >= pageSize,
-      };
+      const items = parseReleasesPayload(await res.json()).map((rel) => mapReleaseToCatalogItem(rel, baseDomain));
+      return { items, hasNextPage: items.length >= safeSize };
     } catch {
       return { items: [], hasNextPage: false };
     }
   },
 
-  async getDetails(mediaRef, context) {
+  async getDetails(mediaRef, context): Promise<CatalogMediaDetails> {
     const baseApi = await getBaseApiUrl(context);
     const baseDomain = getBaseDomain(baseApi);
 
-    let release: any = null;
-    if (mediaRef.id && !isNaN(parseInt(mediaRef.id, 10))) {
+    let release: AniLibriaRelease | null = null;
+    if (mediaRef.id && !Number.isNaN(Number.parseInt(mediaRef.id, 10))) {
       try {
-        const fullUrl = `${baseApi}anime/releases/${mediaRef.id}`;
-        const res = await context.fetch(fullUrl, {
-          headers: { "User-Agent": "Zenith-App/0.1.0", Accept: "application/json" },
+        const res = await context.fetch(`${baseApi}anime/releases/${mediaRef.id}`, {
+          headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
         });
         if (res.ok) {
-          const payload = await res.json();
-          const parsed = parseReleasesPayload(payload);
+          const parsed = parseReleasesPayload(await res.json());
           if (parsed.length > 0) release = parsed[0];
         }
       } catch {
@@ -633,12 +644,11 @@ export default defineProvider({
       const q = cleanForSearch(mediaRef.title || "");
       if (q) {
         try {
-          const searchUrl = `${baseApi}app/search/releases?query=${encodeURIComponent(q)}&limit=3`;
-          const res = await context.fetch(searchUrl, {
-            headers: { "User-Agent": "Zenith-App/0.1.0", Accept: "application/json" },
+          const res = await context.fetch(`${baseApi}app/search/releases?query=${encodeURIComponent(q)}&limit=3`, {
+            headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
           });
           if (res.ok) {
-            const releases = parseReleasesPayload(await res.json());
+            const releases = rankReleases(parseReleasesPayload(await res.json()), mediaRef.title || q);
             if (releases.length > 0) release = releases[0];
           }
         } catch {
@@ -647,18 +657,12 @@ export default defineProvider({
       }
     }
 
-    const title = release?.name?.russian || release?.name?.main || release?.names?.ru || mediaRef.title || "";
-    const rawPoster =
-      release?.poster?.optimized?.preview ||
-      release?.poster?.preview ||
-      release?.poster?.src ||
-      release?.posters?.original?.url ||
-      release?.posters?.medium?.url;
-    const posterUrl = normalizeUrl(rawPoster, baseDomain);
-    const year = release?.season?.year != null ? parseInt(String(release.season.year), 10) : null;
-    const episodesCount = release?.episodes_total != null ? parseInt(String(release.episodes_total), 10) : null;
+    const title = release ? extractReleaseTitle(release) || mediaRef.title || "" : mediaRef.title || "";
+    const posterUrl = release ? extractReleasePoster(release, baseDomain) : null;
+    const year = parseYear(release?.year ?? release?.season?.year) ?? null;
+    const episodesCount = parseIntSafe(release?.episodes_total) ?? null;
     const genres = Array.isArray(release?.genres)
-      ? release.genres.map((g: any) => (typeof g === "string" ? g : (g.name || ""))).filter(Boolean)
+      ? release.genres.map((g) => (typeof g === "string" ? g : g.name || "")).filter(Boolean)
       : [];
 
     return {
@@ -672,94 +676,72 @@ export default defineProvider({
       description: release?.description || null,
       posterUrl,
       score: null,
-      year: isNaN(year as number) ? null : year,
-      episodesCount: isNaN(episodesCount as number) ? null : episodesCount,
+      year,
+      episodesCount,
       genres,
       studios: ["AniLibria"],
       status: release?.status?.code || null,
     };
   },
 
-  async getHomeSections(context) {
-    const [popular, latest] = await Promise.all([
-      this.getPopular!(1, 10, context).catch(() => []),
+  async getHomeSections(context): Promise<CatalogSection[]> {
+    const [latest, popular] = await Promise.all([
       this.getLatest!(1, 10, context).catch(() => []),
+      this.getPopular!(1, 10, context).catch(() => []),
     ]);
     const sections: CatalogSection[] = [];
-    if (popular.length > 0) {
-      sections.push({ title: "Свежие релизы AniLibria", items: popular });
-    }
-    if (latest.length > 0) {
-      sections.push({ title: "Обновления озвучки", items: latest });
-    }
+    if (latest.length > 0) sections.push({ title: "Свежие релизы AniLibria", items: latest });
+    if (popular.length > 0) sections.push({ title: "Популярное на AniLibria", items: popular });
     return sections;
   },
 
-  async getPopular(page, pageSize, context) {
+  async getPopular(page, pageSize, context): Promise<CatalogMediaItem[]> {
     const baseApi = await getBaseApiUrl(context);
     const baseDomain = getBaseDomain(baseApi);
     try {
-      const url = `${baseApi}anime/catalog/releases?sort=fresh_at_desc&limit=${pageSize}`;
-      const res = await context.fetch(url, {
-        headers: { "User-Agent": "Zenith-App/0.1.0", Accept: "application/json" },
+      const res = await context.fetch(`${baseApi}anime/catalog/releases?sort=fresh_at_desc&page=${page}&limit=${pageSize}`, {
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
       });
       if (!res.ok) return [];
-      const releases = parseReleasesPayload(await res.json());
-      return releases.map((rel: any) => {
-        const id = String(rel.id ?? rel.code ?? "");
-        const title = rel.name?.russian || rel.name?.main || rel.names?.ru || rel.code || "";
-        const rawPoster =
-          rel.poster?.optimized?.preview ||
-          rel.poster?.preview ||
-          rel.poster?.src ||
-          rel.posters?.original?.url;
-        return {
-          mediaRef: { id, title },
-          title,
-          posterUrl: normalizeUrl(rawPoster, baseDomain),
-          year: rel.season?.year ?? null,
-        };
-      });
+      return parseReleasesPayload(await res.json()).map((rel) => mapReleaseToCatalogItem(rel, baseDomain));
     } catch {
       return [];
     }
   },
 
-  async getLatest(page, pageSize, context) {
+  async getLatest(page, pageSize, context): Promise<CatalogMediaItem[]> {
+    const baseApi = await getBaseApiUrl(context);
+    const baseDomain = getBaseDomain(baseApi);
+    try {
+      const res = await context.fetch(`${baseApi}anime/releases/latest?limit=${pageSize}`, {
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      });
+      if (res.ok) {
+        const items = parseReleasesPayload(await res.json()).map((rel) => mapReleaseToCatalogItem(rel, baseDomain));
+        if (items.length > 0) return items;
+      }
+    } catch {
+      // Fall back to catalog endpoint
+    }
     return this.getPopular!(page, pageSize, context);
   },
 
-  async getPoster(mediaRef: MediaRef, context: ProviderContext): Promise<string | null> {
-    const queries: string[] = [];
-    if (mediaRef.title?.trim()) queries.push(mediaRef.title.trim());
-    if (Array.isArray(mediaRef.alternateTitles)) {
-      for (const alt of mediaRef.alternateTitles) {
-        if (alt?.trim() && !queries.includes(alt.trim())) queries.push(alt.trim());
-      }
-    }
-
+  async getPoster(mediaRef, context): Promise<string | null> {
+    const queries = collectQueries(mediaRef);
     const baseApi = await getBaseApiUrl(context);
     const baseDomain = getBaseDomain(baseApi);
 
     for (const query of queries) {
       try {
-        const searchUrl = `${baseApi}app/search/releases?query=${encodeURIComponent(query)}&limit=3`;
-        const res = await context.fetch(searchUrl, {
-          headers: { "User-Agent": "Zenith-App/0.1.0", Accept: "application/json" },
+        const res = await context.fetch(`${baseApi}app/search/releases?query=${encodeURIComponent(query)}&limit=3`, {
+          headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
         });
         if (!res.ok) continue;
 
-        const releases = parseReleasesPayload(await res.json());
+        const releases = rankReleases(parseReleasesPayload(await res.json()), mediaRef.title || query);
         for (const rel of releases) {
-          const rawPoster =
-            rel.poster?.optimized?.preview ||
-            rel.poster?.preview ||
-            rel.poster?.src ||
-            rel.posters?.original?.url ||
-            rel.posters?.medium?.url;
-          if (rawPoster) {
-            return normalizeUrl(rawPoster, baseDomain);
-          }
+          const poster = extractReleasePoster(rel, baseDomain);
+          if (poster) return poster;
         }
       } catch {
         // proceed

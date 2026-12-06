@@ -20,42 +20,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-          cache: 'gradle'
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Checkout SDK
-        uses: actions/checkout@v4
-        with:
-          repository: ineedmypills/ZenithAnimeSDK
-          ref: main
-          path: _sdk
-
-      - name: Build and Publish SDK to Maven Local
-        run: |
-          cd _sdk
-          chmod +x gradlew
-          ./gradlew publishToMavenLocal --no-daemon
-          cd ..
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Assemble Packages & Generate Catalog
+      - name: Typecheck & Unit Tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Assemble Packages, Verify & Generate Catalog
         env:
           KODIK_TOKEN: ${{ secrets.KODIK_TOKEN }}
           KODIK_FALLBACK_TOKENS: ${{ secrets.KODIK_FALLBACK_TOKENS }}
@@ -65,11 +44,9 @@ jobs:
           OPENSUBTITLES_API_KEY: ${{ secrets.OPENSUBTITLES_API_KEY }}
           THEINTRODB_API_KEY: ${{ secrets.THEINTRODB_API_KEY }}
         run: |
-          chmod +x gradlew
-          ./gradlew assembleAllZpk generateRepoIndex
-
-      - name: Test provider catalog tooling & package isolation
-        run: python3 -m unittest tools.test_zpk_tool
+          npm run package
+          npm run verify
+          npm run index
 
       - name: Setup Pages
         uses: actions/configure-pages@v4

@@ -1,7 +1,7 @@
 {
   "id": "hdrezka",
   "name": "HDRezka",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "sdkVersion": "0.1.0",
   "packageFormat": "zpk",
   "moduleApiVersion": "1.0.0",
@@ -15,7 +15,6 @@
   "homepage": "https://hdrezka.me",
   "icon": "icon.png",
   "capabilities": [
-    "CATALOG",
     "MEDIA_SOURCE",
     "POSTER_SOURCE"
   ],

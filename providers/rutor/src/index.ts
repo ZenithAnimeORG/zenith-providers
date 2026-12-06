@@ -1,6 +1,5 @@
 import { defineProvider } from "@zenith/sdk/provider";
-import { MediaRef, ProviderTorrentSource } from "@zenith/sdk/models";
-import { ProviderContext } from "@zenith/sdk/broker";
+import type { MediaRef, ProviderContext, ProviderTorrentSource } from "@zenith/sdk";
 import { loadHtml } from "@zenith/sdk/dom";
 import "@zenith/sdk/dispatcher";
 

@@ -9,7 +9,7 @@ import providerExport, {
   parseVideosPayload,
   extractShikimoriId,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk/broker";
+import { ProviderContext } from "@zenith/sdk";
 
 const provider = providerExport.definition;
 
@@ -155,10 +155,15 @@ describe("YummyAnime Provider (TypeScript)", () => {
 
       const res = await provider.test!(mockContext);
       expect(res.success).toBe(false);
-      expect(res.error).toContain("YummyAnime host unreachable");
+      expect((res as { error?: string }).error).toContain("YummyAnime host unreachable");
     });
 
     it("probes status and reports active domain", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ response: [] }),
+      });
       const res = await provider.probeStatus!(mockContext);
       expect(res.status).toBe("OK");
       expect(res.isOperational).toBe(true);
@@ -166,6 +171,11 @@ describe("YummyAnime Provider (TypeScript)", () => {
     });
 
     it("executes ping action", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ response: [] }),
+      });
       const res = await provider.executeAction!("ping", mockContext);
       expect(res).toContain("YummyAnime domain reachable: https://api.yani.tv/");
     });

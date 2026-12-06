@@ -17,54 +17,57 @@ To add this repository to Zenith:
    zenith://repo/add?url=https%3A%2F%2Fzenithanimeorg.github.io%2Fzenith-providers%2Findex.json
    ```
 
-> **Runtime status:** Zenith currently keeps provider installation and execution disabled until native isolated workers and the host capability broker are available. The catalog is distributable, but its `.zpk` packages are not currently executable by Zenith.App. Catalog SHA-256 checksums detect content mismatches only and do not authenticate publishers.
-
 ---
 
 ## Included Providers
 
-| Provider          | Type                     | Capabilities                |
-|-------------------|--------------------------|-----------------------------|
-| **AniLibria**     | Media Source             | `MEDIA_SOURCE`, `TRACKER`   |
-| **AnimeGo**       | Media Source             | `MEDIA_SOURCE`              |
-| **AnimeSkip**     | Timecodes                | `SKIP_TIMINGS`              |
-| **AniSkip**       | Timecodes                | `SKIP_TIMINGS`              |
-| **Anitype**       | Media Source             | `MEDIA_SOURCE`              |
-| **HDRezka**       | Media Source             | `MEDIA_SOURCE`              |
-| **Kodik**         | Media Source             | `MEDIA_SOURCE`              |
-| **Lift**          | Media Source & Subtitles | `MEDIA_SOURCE`, `SUBTITLES` |
-| **Nyaa**          | Torrent Tracker          | `TORRENT_SOURCE`            |
-| **OpenSubtitles** | Subtitles                | `SUBTITLES`                 |
-| **RuTor**         | Torrent Tracker          | `TORRENT_SOURCE`            |
-| **RuTracker**     | Torrent Tracker          | `TORRENT_SOURCE`            |
-| **TheIntroDb**    | Timecodes                | `SKIP_TIMINGS`              |
-| **YummyAnime**    | Media Source             | `MEDIA_SOURCE`              |
+| Provider | Role | Capabilities |
+|---|---|---|
+| **Shikimori** | Anime Metadata & Tracker | `CATALOG`, `TRACKER`, `POSTER_SOURCE` |
+| **AniList** | Anime Metadata & Tracker | `CATALOG`, `TRACKER`, `POSTER_SOURCE` |
+| **YummyAnime** | Anime Metadata & Media Source | `CATALOG`, `MEDIA_SOURCE`, `POSTER_SOURCE` |
+| **AnimeGO** | Anime Catalog & Media Source | `CATALOG`, `MEDIA_SOURCE`, `POSTER_SOURCE` |
+| **AniLibria** | Anime Catalog, Streaming & Torrents | `CATALOG`, `MEDIA_SOURCE`, `TORRENT_SOURCE`, `POSTER_SOURCE` |
+| **Kodik** | Video Balancer & Extractor | `MEDIA_SOURCE`, `STREAM_EXTRACTOR`, `POSTER_SOURCE` |
+| **HDRezka** | Media Source | `MEDIA_SOURCE`, `POSTER_SOURCE` |
+| **Lift** | Media Source & Subtitles | `MEDIA_SOURCE`, `SUBTITLES`, `POSTER_SOURCE` |
+| **Anitype** | Media Source & Skip Timings | `MEDIA_SOURCE`, `SKIP_TIMINGS` |
+| **Nyaa** | Torrent Tracker | `TORRENT_SOURCE` |
+| **RuTor** | Torrent Tracker | `TORRENT_SOURCE` |
+| **RuTracker** | Torrent Tracker | `TORRENT_SOURCE` |
+| **OpenSubtitles** | Subtitles | `SUBTITLES` |
+| **AniSkip** | Skip Timings | `SKIP_TIMINGS` |
+| **AnimeSkip** | Skip Timings | `SKIP_TIMINGS` |
+| **TheIntroDB** | Skip Timings | `SKIP_TIMINGS` |
+| **Anixart** | Watchlist Importer | `IMPORT` |
+| **Zenith Balancer** | Translation Normalizer & Studio Logos | `BALANCER` |
 
 ---
 
-## Packaging & Building
+## Building, Testing & Packaging
 
-The providers compile against the separately maintained SDK. For a reproducible local build, publish the CI-pinned SDK revision to Maven Local first:
+All providers are authored in TypeScript and bundled for QuickJS into portable `.zpk` archives.
 
 ```bash
-git -C ../zenith-provider-sdk checkout 31352b446253ce2aaa657f5cfe5b3f176d66b572
-./gradlew -p ../zenith-provider-sdk publishToMavenLocal
+npm ci
+npm run typecheck
+npm test
+npm run package
+npm run verify
+npm run index
 ```
 
-Update the pinned revision in this repository's workflow when deliberately adopting a newer SDK contract.
-
-To package all provider `.zpk` bundles and build the repository `index.json`:
+Or run the full CI pipeline in one command:
 ```bash
-./gradlew check assembleAllZpk generateRepoIndex
+npm run ci
 ```
-The output files will be generated in `build/distributions/`.
 
----
+To run live network smoke checks against real upstream mirrors and APIs (not executed in CI):
+```bash
+npm run smoke
+```
 
-## Contributing
-
-To create a new provider, use the official starter template:
-[ZenithAnimeSDK template](https://github.com/ineedmypills/ZenithAnimeSDK/tree/main/template)
+The packaged `.zpk` archives and `index.json` are generated in `build/distributions/`.
 
 ---
 

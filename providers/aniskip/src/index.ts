@@ -1,6 +1,5 @@
 import { defineProvider } from "@zenith/sdk/provider";
-import { MediaRef, SkipInterval } from "@zenith/sdk/models";
-import { ProviderContext } from "@zenith/sdk/broker";
+import type { MediaRef, ProviderContext, SkipInterval } from "@zenith/sdk";
 import "@zenith/sdk/dispatcher";
 
 export function extractMalId(mediaRef: MediaRef): number | null {
@@ -139,5 +138,9 @@ export default defineProvider({
     } catch {
       return [];
     }
+  },
+
+  async getSkipTimings(mediaRef, episodeNumber, context) {
+    return this.getSkipTimes!(mediaRef, episodeNumber, null, null, context);
   },
 });

@@ -1,13 +1,13 @@
 import { defineProvider } from "@zenith/sdk/provider";
-import {
+import type {
   MediaRef,
+  ProviderContext,
   ProviderEpisode,
   ProviderMediaStream,
   ProviderTranslationType,
   ProviderVideoSource,
   SkipInterval,
-} from "@zenith/sdk/models";
-import { ProviderContext } from "@zenith/sdk/broker";
+} from "@zenith/sdk";
 import "@zenith/sdk/dispatcher";
 
 const USER_AGENT =

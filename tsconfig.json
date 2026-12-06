@@ -9,5 +9,5 @@
     "noEmit": true,
     "types": ["node", "vitest/globals"]
   },
-  "include": ["providers/*/src/**/*.ts", "providers/*/test/**/*.ts", "tools/**/*.mjs"]
+  "include": ["shared/**/*.ts", "providers/*/src/**/*.ts", "providers/*/test/**/*.ts", "tools/**/*.mjs"]
 }

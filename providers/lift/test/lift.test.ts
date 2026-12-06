@@ -7,7 +7,7 @@ import providerExport, {
   detectLanguage,
   parsePlaylistToSources,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk/broker";
+import { ProviderContext } from "@zenith/sdk";
 
 const provider = providerExport.definition;
 
@@ -170,7 +170,7 @@ describe("Lift Provider (TypeScript)", () => {
 
       const res = await provider.test!(mockContext);
       expect(res.success).toBe(false);
-      expect(res.error).toContain("Lift host unreachable");
+      expect((res as { error?: string }).error).toContain("Lift host unreachable");
     });
 
     it("probes status and reports active mirror", async () => {
@@ -298,7 +298,7 @@ describe("Lift Provider (TypeScript)", () => {
       expect(subs[0].directUrl).toBe("https://subs.lift.ws/ep1_ru.ass");
       expect(subs[1].language).toBe("en");
 
-      const link = await provider.getSubtitleDownloadLink!(subs[0].fileId, mockContext);
+      const link = await provider.getSubtitleDownloadLink!(subs[0].fileId!, mockContext);
       expect(link).toBe("https://subs.lift.ws/ep1_ru.ass");
     });
 
@@ -408,53 +408,12 @@ describe("Lift Provider (TypeScript)", () => {
     });
   });
 
-  describe("Catalog Operations", () => {
-    it("searches catalog items via getSearch", async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          items: [
-            {
-              id: 42,
-              name: "Хоримия",
-              origin_name: "Horimiya",
-              year: 2021,
-              poster: "https://cdn.lift.ws/posters/horimiya.jpg",
-            },
-          ],
-        }),
-      });
-
-      const res = await provider.getSearch!("Horimiya", 1, 20, mockContext);
-      expect(res.items).toHaveLength(1);
-      expect(res.items[0].title).toBe("Хоримия");
-      expect(res.items[0].originalTitle).toBe("Horimiya");
-      expect(res.items[0].mediaRef.id).toBe("42");
-      expect(res.items[0].year).toBe(2021);
-      expect(res.items[0].posterUrl).toBe("https://cdn.lift.ws/posters/horimiya.jpg");
-      expect(res.hasNextPage).toBe(false);
-    });
-
-    it("gets media details via getDetails", async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          title: "Horimiya",
-          description: "Anime romance series",
-          poster: "https://cdn.lift.ws/posters/horimiya.jpg",
-        }),
-      });
-
-      const details = await provider.getDetails!(
-        { id: "42", title: "Horimiya" },
-        mockContext
-      );
-
-      expect(details.title).toBe("Horimiya");
-      expect(details.description).toBe("Anime romance series");
-      expect(details.posterUrl).toBe("https://cdn.lift.ws/posters/horimiya.jpg");
+  describe("Non-Catalog Contract & getSubtitles", () => {
+    it("does not expose CATALOG methods (media & subtitles source only)", () => {
+      expect(provider.getSearch).toBeUndefined();
+      expect(provider.getDetails).toBeUndefined();
+      expect(provider.getHomeSections).toBeUndefined();
+      expect(provider.getSubtitles).toBeDefined();
     });
   });
 });

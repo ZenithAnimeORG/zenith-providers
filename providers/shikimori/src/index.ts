@@ -1,6 +1,6 @@
 import { defineProvider } from "@zenith/sdk/provider";
 import { loadHtml } from "@zenith/sdk/dom";
-import {
+import type {
   CatalogCharacterDetails,
   CatalogMangaDetails,
   CatalogMediaDetails,
@@ -8,23 +8,37 @@ import {
   CatalogPersonDetails,
   CatalogSearchResult,
   CatalogSection,
+  FilterGroup,
   MediaRef,
+  ProviderContext,
   UserMediaStatus,
-} from "@zenith/sdk/models";
-import { ProviderContext } from "@zenith/sdk/broker";
+} from "@zenith/sdk";
 import "@zenith/sdk/dispatcher";
+import { buildMirrorList, normalizeBaseUrl, resolveUrl } from "../../../shared/http.js";
+import { runProbe, runTest } from "../../../shared/probe.js";
+
+const DEFAULT_MIRRORS = [
+  "https://shikimori.one",
+  "https://shikimori.io",
+  "https://shikimori.me",
+] as const;
+
+const USER_AGENT = "Zenith-App/1.1.0";
 
 export async function getProviderMode(context: ProviderContext): Promise<"API" | "SCRAPING"> {
   const mode = (await context.getSetting("providerMode"))?.trim();
   return mode === "SCRAPING" ? "SCRAPING" : "API";
 }
 
-async function getBaseUrl(context: ProviderContext): Promise<string> {
+async function getMirrors(context: ProviderContext): Promise<string[]> {
   const configured = (await context.getSetting("base_url"))?.trim();
-  if (configured && configured.startsWith("http")) {
-    return configured.replace(/\/+$/, "");
-  }
-  return "https://shikimori.io";
+  const primary = configured && /^https?:\/\//i.test(configured) ? normalizeBaseUrl(configured) : null;
+  return buildMirrorList(primary, DEFAULT_MIRRORS);
+}
+
+async function getBaseUrl(context: ProviderContext): Promise<string> {
+  const mirrors = await getMirrors(context);
+  return mirrors[0] ?? "https://shikimori.one";
 }
 
 async function getAccessToken(context: ProviderContext): Promise<string | null> {
@@ -32,63 +46,106 @@ async function getAccessToken(context: ProviderContext): Promise<string | null> 
   return token && token.length > 0 ? token : null;
 }
 
-async function executeGraphQL(query: string, context: ProviderContext): Promise<any> {
-  const base = await getBaseUrl(context);
+async function executeGraphQL(query: string, context: ProviderContext): Promise<{ data: any; base: string }> {
+  const mirrors = await getMirrors(context);
   const token = await getAccessToken(context);
-  const url = `${base}/api/graphql`;
-
   const headers: Record<string, string> = {
-    "User-Agent": "Zenith-App/0.1.0",
+    "User-Agent": USER_AGENT,
     "Content-Type": "application/json",
+    Accept: "application/json",
   };
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const response = await context.fetch(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ query }),
-  });
+  let lastError = "";
+  for (const base of mirrors) {
+    try {
+      const response = await context.fetch(`${base}/api/graphql`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ query }),
+      });
 
-  if (!response.ok) {
-    throw new Error(`Shikimori GraphQL HTTP error ${response.status}: ${response.statusText}`);
+      if (!response) {
+        if (!lastError) lastError = `Empty response from ${base}`;
+        continue;
+      }
+
+      if (!response.ok) {
+        lastError = `Shikimori GraphQL HTTP error ${response.status}: ${response.statusText}`;
+        if (response.status >= 500 || response.status === 403 || response.status === 404) {
+          continue;
+        }
+        throw new Error(lastError);
+      }
+
+      const parsed = await response.json();
+      if (parsed?.errors && Array.isArray(parsed.errors) && parsed.errors.length > 0) {
+        throw new Error(`Shikimori GraphQL error: ${JSON.stringify(parsed.errors)}`);
+      }
+      return { data: parsed?.data ?? {}, base };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!lastError || msg.startsWith("Shikimori GraphQL error:")) {
+        lastError = msg;
+      }
+      if (msg.startsWith("Shikimori GraphQL error:")) {
+        throw err;
+      }
+    }
   }
 
-  const parsed = await response.json();
-  if (parsed.errors && parsed.errors.length > 0) {
-    throw new Error(`Shikimori GraphQL error: ${JSON.stringify(parsed.errors)}`);
-  }
-  return parsed;
+  throw new Error(lastError || "All Shikimori mirrors failed");
 }
 
-async function executeRestGet(path: string, context: ProviderContext): Promise<any> {
-  const base = await getBaseUrl(context);
+async function executeRestGet(path: string, context: ProviderContext): Promise<{ data: any; base: string }> {
+  const mirrors = await getMirrors(context);
   const token = await getAccessToken(context);
-  const url = `${base}${path}`;
-
   const headers: Record<string, string> = {
-    "User-Agent": "Zenith-App/0.1.0",
+    "User-Agent": USER_AGENT,
+    Accept: "application/json",
   };
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const response = await context.fetch(url, {
-    method: "GET",
-    headers,
-  });
-
-  if (!response.ok) {
-    throw new Error(`Shikimori REST HTTP error ${response.status}: ${response.statusText}`);
+  let lastError = "No mirrors configured";
+  for (const base of mirrors) {
+    try {
+      const response = await context.fetch(`${base}${path}`, {
+        method: "GET",
+        headers,
+      });
+      if (!response.ok) {
+        lastError = `Shikimori REST HTTP error ${response.status}: ${response.statusText}`;
+        if (response.status >= 500 || response.status === 403) {
+          continue;
+        }
+        throw new Error(lastError);
+      }
+      return { data: await response.json(), base };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+    }
   }
-  return response.json();
+  throw new Error(lastError);
+}
+
+function cleanShikimoriText(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .replace(/\[(?:character|anime|manga|person|url)[^\]]*\](.*?)\[\/(?:character|anime|manga|person|url)\]/gi, "$1")
+    .replace(/\[\/?(?:b|i|u|s|spoiler|quote|code|size|color)[^\]]*\]/gi, "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return cleaned.length > 0 ? cleaned : null;
 }
 
 function resolveRestImageUrl(imageObj: any, base: string): string | null {
   const raw = imageObj?.original || imageObj?.preview || null;
-  if (!raw || typeof raw !== "string") return null;
-  return raw.startsWith("http") ? raw : `${base}${raw}`;
+  return typeof raw === "string" ? resolveUrl(base, raw) : null;
 }
 
 function parseMediaItem(obj: any, base: string): CatalogMediaItem | null {
@@ -97,11 +154,11 @@ function parseMediaItem(obj: any, base: string): CatalogMediaItem | null {
   const malId = obj.malId != null ? String(obj.malId) : id;
   const name = String(obj.name || "");
   const russian = obj.russian ? String(obj.russian) : null;
-  const score = obj.score != null ? Number(obj.score) : null;
+  const score = obj.score != null && !Number.isNaN(Number(obj.score)) ? Number(obj.score) : null;
   const episodes = obj.episodes != null ? Number(obj.episodes) : null;
   const year = obj.airedOn?.year != null ? Number(obj.airedOn.year) : null;
-  const rawPoster = obj.poster?.originalUrl || null;
-  const poster = rawPoster ? (rawPoster.startsWith("http") ? rawPoster : `${base}${rawPoster}`) : null;
+  const rawPoster = obj.poster?.originalUrl || obj.poster?.mainUrl || obj.poster?.previewUrl || null;
+  const poster = typeof rawPoster === "string" ? resolveUrl(base, rawPoster) : null;
 
   return {
     mediaRef: {
@@ -113,7 +170,7 @@ function parseMediaItem(obj: any, base: string): CatalogMediaItem | null {
       },
     },
     title: russian || name,
-    originalTitle: name,
+    originalTitle: name || undefined,
     posterUrl: poster,
     score,
     year,
@@ -126,11 +183,12 @@ function parseMediaDetails(obj: any, base: string): CatalogMediaDetails {
   const malId = obj.malId != null ? String(obj.malId) : id;
   const name = String(obj.name || "");
   const russian = obj.russian ? String(obj.russian) : null;
-  const description = obj.description ? String(obj.description) : null;
-  const score = obj.score != null ? Number(obj.score) : null;
+  const description = cleanShikimoriText(obj.description ? String(obj.description) : null);
+  const score = obj.score != null && !Number.isNaN(Number(obj.score)) ? Number(obj.score) : null;
   const episodes = obj.episodes != null ? Number(obj.episodes) : null;
-  const rawPoster = obj.poster?.originalUrl || null;
-  const poster = rawPoster ? (rawPoster.startsWith("http") ? rawPoster : `${base}${rawPoster}`) : null;
+  const year = obj.airedOn?.year != null ? Number(obj.airedOn.year) : null;
+  const rawPoster = obj.poster?.originalUrl || obj.poster?.mainUrl || obj.poster?.previewUrl || null;
+  const poster = typeof rawPoster === "string" ? resolveUrl(base, rawPoster) : null;
   const status = obj.status ? String(obj.status) : null;
 
   const genres = Array.isArray(obj.genres)
@@ -150,12 +208,12 @@ function parseMediaDetails(obj: any, base: string): CatalogMediaDetails {
       },
     },
     title: russian || name,
-    originalTitle: name,
+    originalTitle: name || undefined,
     description,
     posterUrl: poster,
     bannerUrl: poster,
     score,
-    year: null,
+    year,
     episodesCount: episodes,
     genres,
     studios,
@@ -175,60 +233,108 @@ function extractTargetId(mediaRef: MediaRef): string {
   if (mediaRef.externalIds?.shikimori) {
     return String(mediaRef.externalIds.shikimori).replace(/[^a-zA-Z0-9_-]/g, "");
   }
+  if (mediaRef.externalIds?.mal) {
+    return String(mediaRef.externalIds.mal).replace(/[^a-zA-Z0-9_-]/g, "");
+  }
   const idStr = String(mediaRef.id || "");
   const raw = idStr.includes(":") ? idStr.substring(idStr.lastIndexOf(":") + 1) : idStr;
   return raw.replace(/[^a-zA-Z0-9_-]/g, "");
 }
 
+const SHIKI_STATUS_TO_USER: Record<string, UserMediaStatus> = {
+  watching: "WATCHING",
+  planned: "PLANNED",
+  completed: "COMPLETED",
+  on_hold: "ON_HOLD",
+  dropped: "DROPPED",
+  rewatching: "WATCHING",
+};
+
+const USER_STATUS_TO_SHIKI: Record<UserMediaStatus, string> = {
+  WATCHING: "watching",
+  PLANNED: "planned",
+  COMPLETED: "completed",
+  ON_HOLD: "on_hold",
+  DROPPED: "dropped",
+};
+
+const ORDER_OPTIONS = ["popularity", "ranked", "aired_on", "episodes", "name"] as const;
+const STATUS_OPTIONS = ["all", "ongoing", "released", "anons"] as const;
+const KIND_OPTIONS = ["all", "tv", "movie", "ova", "ona", "special"] as const;
+
 export default defineProvider({
   async test(context) {
-    const start = Date.now();
-    try {
+    return runTest(async () => {
       const result = await this.getSearch!("Horimiya", 1, 1, context);
-      const latency = Date.now() - start;
       return {
-        success: true,
+        ok: true,
         message: `Shikimori API активен. Найдено результатов: ${result.items.length}`,
-        latencyMs: latency,
       };
-    } catch (e: any) {
-      return {
-        success: false,
-        error: `Ошибка доступа к Shikimori API: ${e?.message || String(e)}`,
-        latencyMs: Date.now() - start,
-      };
-    }
+    });
   },
 
   async probeStatus(context) {
-    const start = Date.now();
-    const base = await getBaseUrl(context);
-    return {
-      status: "OK",
-      isOperational: true,
-      details: { mirror: base },
-      latencyMs: Date.now() - start,
-    };
+    return runProbe(async () => {
+      const { base } = await executeGraphQL("{ animes(limit: 1) { id } }", context);
+      return {
+        ok: true,
+        status: "OK",
+        details: { mirror: base },
+      };
+    });
   },
 
   async executeAction(actionId, context) {
     if (actionId === "ping") {
-      const base = await getBaseUrl(context);
+      const { base } = await executeGraphQL("{ animes(limit: 1) { id } }", context);
       return `Shikimori mirror reachable: ${base}`;
     }
     throw new Error(`Unsupported action: ${actionId}`);
   },
 
-  async getSearch(query, page, pageSize, context) {
-    const base = await getBaseUrl(context);
+  async getFilters(): Promise<FilterGroup[]> {
+    return [
+      {
+        name: "Каталог",
+        filters: [
+          {
+            type: "select",
+            id: "order",
+            name: "Сортировка",
+            options: [...ORDER_OPTIONS],
+            defaultIndex: 0,
+          },
+          {
+            type: "select",
+            id: "status",
+            name: "Статус",
+            options: [...STATUS_OPTIONS],
+            defaultIndex: 0,
+          },
+          {
+            type: "select",
+            id: "kind",
+            name: "Тип",
+            options: [...KIND_OPTIONS],
+            defaultIndex: 0,
+          },
+        ],
+      },
+    ];
+  },
+
+  async getSearch(query, page, pageSize, context, filters) {
     const cleanQuery = query.trim();
+    const safePage = Math.max(1, Math.floor(Number(page) || 1));
+    const safeSize = Math.max(1, Math.min(50, Math.floor(Number(pageSize) || 20)));
 
     const mode = await getProviderMode(context);
     if (mode === "SCRAPING") {
+      const base = await getBaseUrl(context);
       try {
-        const searchUrl = `${base}/animes?search=${encodeURIComponent(cleanQuery)}&page=${page}`;
+        const searchUrl = `${base}/animes?search=${encodeURIComponent(cleanQuery)}&page=${safePage}`;
         const res = await context.fetch(searchUrl, {
-          headers: { "User-Agent": "Zenith-App/0.1.0" },
+          headers: { "User-Agent": USER_AGENT },
         });
         if (res.ok) {
           const html = await res.text();
@@ -243,75 +349,84 @@ export default defineProvider({
             const poster = $(el).find("img").attr("src") || $(el).find("img").attr("data-src") || "";
             if (idMatch && title && !seenIds.has(idMatch[1])) {
               seenIds.add(idMatch[1]);
-              const rawId = idMatch[1].split("-")[0];
-              const fullPoster = poster ? (poster.startsWith("http") ? poster : `${base}${poster}`) : null;
+              const rawId = idMatch[1].replace(/^[a-z]/i, "").split("-")[0];
               scrapedItems.push({
                 mediaRef: {
                   id: `shikimori:${rawId}`,
                   title,
-                  externalIds: { shikimori: rawId },
+                  externalIds: { shikimori: rawId, mal: rawId },
                 },
                 title,
-                posterUrl: fullPoster,
+                posterUrl: resolveUrl(base, poster),
               });
             }
           });
           if (scrapedItems.length > 0) {
             return {
-              items: scrapedItems.slice(0, pageSize),
-              hasNextPage: scrapedItems.length > pageSize,
+              items: scrapedItems.slice(0, safeSize),
+              hasNextPage: scrapedItems.length > safeSize,
             };
           }
         }
-      } catch (e: any) {
-        context.logger?.warn?.(`Shikimori scraping fallback: ${e?.message || e}`);
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        context.logger?.warn?.(`Shikimori scraping fallback: ${msg}`);
       }
     }
 
-    const graphQuery =
-      cleanQuery.length === 0
-        ? `
-        {
-          animes(page: ${page}, limit: ${pageSize}, order: popularity) {
-            id malId name russian score episodes airedOn { year } poster { originalUrl previewUrl }
-          }
-        }
-        `.trim()
-        : `
-        {
-          animes(search: "${sanitizeGraphQLString(cleanQuery)}", page: ${page}, limit: ${pageSize}, order: popularity) {
-            id malId name russian score episodes airedOn { year } poster { originalUrl previewUrl }
-          }
-        }
-        `.trim();
+    const args: string[] = [`page: ${safePage}`, `limit: ${safeSize}`];
+    if (cleanQuery.length > 0) {
+      args.push(`search: "${sanitizeGraphQLString(cleanQuery)}"`);
+    }
 
-    const jsonResponse = await executeGraphQL(graphQuery, context);
-    const animes = jsonResponse.data?.animes ?? [];
-    const items = animes.map((a: any) => parseMediaItem(a, base)).filter((x: any): x is CatalogMediaItem => x !== null);
+    const rawOrder = typeof filters?.order === "string" && (ORDER_OPTIONS as readonly string[]).includes(filters.order)
+      ? filters.order
+      : "popularity";
+    args.push(`order: ${rawOrder}`);
+
+    if (typeof filters?.status === "string" && filters.status !== "all" && (STATUS_OPTIONS as readonly string[]).includes(filters.status)) {
+      args.push(`status: "${filters.status}"`);
+    }
+    if (typeof filters?.kind === "string" && filters.kind !== "all" && (KIND_OPTIONS as readonly string[]).includes(filters.kind)) {
+      args.push(`kind: "${filters.kind}"`);
+    }
+
+    const graphQuery = `{
+      animes(${args.join(", ")}) {
+        id malId name russian score episodes airedOn { year } poster { originalUrl previewUrl }
+      }
+    }`;
+
+    const { data, base } = await executeGraphQL(graphQuery, context);
+    const animes = data?.animes ?? [];
+    const items = animes
+      .map((a: any) => parseMediaItem(a, base))
+      .filter((x: CatalogMediaItem | null): x is CatalogMediaItem => x !== null);
 
     return {
       items,
-      hasNextPage: items.length >= pageSize,
+      hasNextPage: items.length >= safeSize,
     };
   },
 
   async getDetails(mediaRef, context) {
-    const base = await getBaseUrl(context);
     const targetId = extractTargetId(mediaRef);
+    if (!targetId) {
+      throw new Error(`Invalid Shikimori media ID: ${mediaRef.id}`);
+    }
 
-    const graphQuery = `
-    {
+    const graphQuery = `{
       animes(ids: "${targetId}") {
         id malId name russian kind status score episodes episodesAired rating description
+        airedOn { year }
         poster { originalUrl previewUrl }
         genres { name russian }
         studios { name }
       }
-    }
-    `.trim();
+    }`;
 
-    const jsonResponse = await executeGraphQL(graphQuery, context);
-    const animeObj = jsonResponse.data?.animes?.[0];
+    const { data, base } = await executeGraphQL(graphQuery, context);
+    const animeObj = data?.animes?.[0];
     if (!animeObj) {
       throw new Error(`Anime not found for id: ${targetId}`);
     }
@@ -319,10 +434,8 @@ export default defineProvider({
     return parseMediaDetails(animeObj, base);
   },
 
-  async getHomeSections(context) {
-    const base = await getBaseUrl(context);
-    const graphQuery = `
-    {
+  async getHomeSections(context): Promise<CatalogSection[]> {
+    const graphQuery = `{
       trending: animes(order: popularity, status: "ongoing", limit: 20) {
         id malId name russian score episodes airedOn { year } poster { originalUrl }
       }
@@ -332,15 +445,19 @@ export default defineProvider({
       latest: animes(order: aired_on, limit: 20) {
         id malId name russian score episodes airedOn { year } poster { originalUrl }
       }
-    }
-    `.trim();
+    }`;
 
-    const jsonResponse = await executeGraphQL(graphQuery, context);
-    const data = jsonResponse.data ?? {};
+    const { data, base } = await executeGraphQL(graphQuery, context);
 
-    const trending = (data.trending ?? []).map((a: any) => parseMediaItem(a, base)).filter(Boolean);
-    const popular = (data.popular ?? []).map((a: any) => parseMediaItem(a, base)).filter(Boolean);
-    const latest = (data.latest ?? []).map((a: any) => parseMediaItem(a, base)).filter(Boolean);
+    const trending = (data.trending ?? [])
+      .map((a: any) => parseMediaItem(a, base))
+      .filter((x: CatalogMediaItem | null): x is CatalogMediaItem => x !== null);
+    const popular = (data.popular ?? [])
+      .map((a: any) => parseMediaItem(a, base))
+      .filter((x: CatalogMediaItem | null): x is CatalogMediaItem => x !== null);
+    const latest = (data.latest ?? [])
+      .map((a: any) => parseMediaItem(a, base))
+      .filter((x: CatalogMediaItem | null): x is CatalogMediaItem => x !== null);
 
     return [
       { title: "В тренде", items: trending },
@@ -349,44 +466,39 @@ export default defineProvider({
     ];
   },
 
-  async getPopular(page: number, pageSize: number, context: ProviderContext): Promise<CatalogMediaItem[]> {
-    const base = await getBaseUrl(context);
+  async getPopular(page, pageSize, context): Promise<CatalogMediaItem[]> {
     const safePage = Math.max(1, Math.floor(Number(page) || 1));
     const safeSize = Math.max(1, Math.min(50, Math.floor(Number(pageSize) || 20)));
-    const graphQuery = `
-    {
+    const graphQuery = `{
       animes(order: popularity, page: ${safePage}, limit: ${safeSize}) {
         id malId name russian score episodes airedOn { year } poster { originalUrl }
       }
-    }
-    `.trim();
-    const jsonResponse = await executeGraphQL(graphQuery, context);
-    const animes = jsonResponse.data?.animes ?? [];
-    return animes.map((a: any) => parseMediaItem(a, base)).filter((x: any): x is CatalogMediaItem => x !== null);
+    }`;
+    const { data, base } = await executeGraphQL(graphQuery, context);
+    return (data.animes ?? [])
+      .map((a: any) => parseMediaItem(a, base))
+      .filter((x: CatalogMediaItem | null): x is CatalogMediaItem => x !== null);
   },
 
-  async getLatest(page: number, pageSize: number, context: ProviderContext): Promise<CatalogMediaItem[]> {
-    const base = await getBaseUrl(context);
+  async getLatest(page, pageSize, context): Promise<CatalogMediaItem[]> {
     const safePage = Math.max(1, Math.floor(Number(page) || 1));
     const safeSize = Math.max(1, Math.min(50, Math.floor(Number(pageSize) || 20)));
-    const graphQuery = `
-    {
+    const graphQuery = `{
       animes(order: aired_on, page: ${safePage}, limit: ${safeSize}) {
         id malId name russian score episodes airedOn { year } poster { originalUrl }
       }
-    }
-    `.trim();
-    const jsonResponse = await executeGraphQL(graphQuery, context);
-    const animes = jsonResponse.data?.animes ?? [];
-    return animes.map((a: any) => parseMediaItem(a, base)).filter((x: any): x is CatalogMediaItem => x !== null);
+    }`;
+    const { data, base } = await executeGraphQL(graphQuery, context);
+    return (data.animes ?? [])
+      .map((a: any) => parseMediaItem(a, base))
+      .filter((x: CatalogMediaItem | null): x is CatalogMediaItem => x !== null);
   },
 
-  async getRelated(mediaRef, context) {
-    const base = await getBaseUrl(context);
+  async getRelated(mediaRef, context): Promise<CatalogMediaItem[]> {
     const targetId = extractTargetId(mediaRef);
+    if (!targetId) return [];
 
-    const graphQuery = `
-    {
+    const graphQuery = `{
       animes(ids: "${targetId}") {
         related {
           anime {
@@ -394,41 +506,37 @@ export default defineProvider({
           }
         }
       }
-    }
-    `.trim();
+    }`;
 
-    const jsonResponse = await executeGraphQL(graphQuery, context);
-    const relatedList = jsonResponse.data?.animes?.[0]?.related ?? [];
+    const { data, base } = await executeGraphQL(graphQuery, context);
+    const relatedList = data.animes?.[0]?.related ?? [];
 
     return relatedList
       .map((edge: any) => (edge?.anime ? parseMediaItem(edge.anime, base) : null))
-      .filter((x: any): x is CatalogMediaItem => x !== null);
+      .filter((x: CatalogMediaItem | null): x is CatalogMediaItem => x !== null);
   },
 
   async onEpisodeWatched(mediaRef, episode, context) {
     const token = await getAccessToken(context);
     if (!token) return;
     const base = await getBaseUrl(context);
-    const targetId = parseInt(extractTargetId(mediaRef), 10);
-    if (isNaN(targetId)) return;
+    const targetId = Number.parseInt(extractTargetId(mediaRef), 10);
+    if (Number.isNaN(targetId)) return;
 
-    const url = `${base}/api/v2/user_rates`;
-    const body = {
-      user_rate: {
-        target_id: targetId,
-        target_type: "Anime",
-        episodes: episode,
-      },
-    };
-
-    await context.fetch(url, {
+    await context.fetch(`${base}/api/v2/user_rates`, {
       method: "POST",
       headers: {
-        "User-Agent": "Zenith-App/0.1.0",
+        "User-Agent": USER_AGENT,
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        user_rate: {
+          target_id: targetId,
+          target_type: "Anime",
+          episodes: episode,
+        },
+      }),
     });
   },
 
@@ -436,35 +544,65 @@ export default defineProvider({
     const token = await getAccessToken(context);
     if (!token) return;
     const base = await getBaseUrl(context);
-    const targetId = parseInt(extractTargetId(mediaRef), 10);
-    if (isNaN(targetId)) return;
+    const targetId = Number.parseInt(extractTargetId(mediaRef), 10);
+    if (Number.isNaN(targetId)) return;
 
-    const statusMap: Record<UserMediaStatus, string> = {
-      WATCHING: "watching",
-      PLANNED: "planned",
-      COMPLETED: "completed",
-      ON_HOLD: "on_hold",
-      DROPPED: "dropped",
-    };
-    const shikiStatus = statusMap[status] ?? "watching";
-
-    const url = `${base}/api/v2/user_rates`;
-    const body = {
-      user_rate: {
-        target_id: targetId,
-        target_type: "Anime",
-        status: shikiStatus,
-      },
-    };
-
-    await context.fetch(url, {
+    await context.fetch(`${base}/api/v2/user_rates`, {
       method: "POST",
       headers: {
-        "User-Agent": "Zenith-App/0.1.0",
+        "User-Agent": USER_AGENT,
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        user_rate: {
+          target_id: targetId,
+          target_type: "Anime",
+          status: USER_STATUS_TO_SHIKI[status] ?? "watching",
+        },
+      }),
+    });
+  },
+
+  async getUserMediaStatus(mediaRef, context): Promise<UserMediaStatus> {
+    const token = await getAccessToken(context);
+    if (!token) return "PLANNED";
+    const targetId = Number.parseInt(extractTargetId(mediaRef), 10);
+    if (Number.isNaN(targetId)) return "PLANNED";
+
+    try {
+      const { data } = await executeRestGet(`/api/v2/user_rates?target_id=${targetId}&target_type=Anime`, context);
+      const rate = Array.isArray(data) ? data[0] : null;
+      const statusKey = typeof rate?.status === "string" ? rate.status.toLowerCase() : "";
+      return SHIKI_STATUS_TO_USER[statusKey] ?? "PLANNED";
+    } catch {
+      return "PLANNED";
+    }
+  },
+
+  async updateUserMediaStatus(mediaRef, status, progress, context) {
+    const token = await getAccessToken(context);
+    if (!token) return;
+    const base = await getBaseUrl(context);
+    const targetId = Number.parseInt(extractTargetId(mediaRef), 10);
+    if (Number.isNaN(targetId)) return;
+
+    const shikiStatus = USER_STATUS_TO_SHIKI[status as UserMediaStatus] ?? "watching";
+    await context.fetch(`${base}/api/v2/user_rates`, {
+      method: "POST",
+      headers: {
+        "User-Agent": USER_AGENT,
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        user_rate: {
+          target_id: targetId,
+          target_type: "Anime",
+          status: shikiStatus,
+          episodes: progress,
+        },
+      }),
     });
   },
 
@@ -474,8 +612,7 @@ export default defineProvider({
   },
 
   async getCharacter(id, context): Promise<CatalogCharacterDetails | null> {
-    const base = await getBaseUrl(context);
-    const data = await executeRestGet(`/api/characters/${id}`, context);
+    const { data, base } = await executeRestGet(`/api/characters/${id}`, context);
     if (!data || data.id == null) return null;
 
     return {
@@ -485,7 +622,7 @@ export default defineProvider({
       imageUrl: resolveRestImageUrl(data.image, base),
       altName: data.altname ? String(data.altname) : null,
       japanese: data.japanese ? String(data.japanese) : null,
-      description: data.description ? String(data.description) : null,
+      description: cleanShikimoriText(data.description ? String(data.description) : null),
       animes: Array.isArray(data.animes)
         ? data.animes.map((a: any) => ({
             id: Number(a.id),
@@ -507,8 +644,7 @@ export default defineProvider({
   },
 
   async getPerson(id, context): Promise<CatalogPersonDetails | null> {
-    const base = await getBaseUrl(context);
-    const data = await executeRestGet(`/api/people/${id}`, context);
+    const { data, base } = await executeRestGet(`/api/people/${id}`, context);
     if (!data || data.id == null) return null;
 
     const birthOn = data.birth_on;
@@ -567,13 +703,12 @@ export default defineProvider({
   },
 
   async getManga(id, context): Promise<CatalogMangaDetails | null> {
-    const base = await getBaseUrl(context);
-    const data = await executeRestGet(`/api/mangas/${id}`, context);
+    const { data, base } = await executeRestGet(`/api/mangas/${id}`, context);
     if (!data || data.id == null) return null;
 
     let relatedAnime: CatalogMangaDetails["relatedAnime"] = [];
     try {
-      const related = await executeRestGet(`/api/mangas/${id}/related`, context);
+      const { data: related } = await executeRestGet(`/api/mangas/${id}/related`, context);
       if (Array.isArray(related)) {
         relatedAnime = related
           .filter((item: any) => item?.anime != null)
@@ -586,7 +721,7 @@ export default defineProvider({
                   originalUrl: resolveRestImageUrl(item.anime.image, base),
                 },
               },
-              base
+              base,
             ),
           }));
       }
@@ -595,7 +730,7 @@ export default defineProvider({
     }
 
     const rawUrl = typeof data.url === "string" ? data.url : "";
-    const externalUrl = rawUrl ? (rawUrl.startsWith("http") ? rawUrl : `${base}${rawUrl}`) : "";
+    const externalUrl = resolveUrl(base, rawUrl) ?? "";
     const parsedScore = data.score != null ? Number(data.score) : null;
 
     return {
@@ -608,7 +743,7 @@ export default defineProvider({
       volumes: data.volumes != null ? Number(data.volumes) : null,
       chapters: data.chapters != null ? Number(data.chapters) : null,
       score: parsedScore != null && !Number.isNaN(parsedScore) ? parsedScore : null,
-      description: data.description ? String(data.description) : null,
+      description: cleanShikimoriText(data.description ? String(data.description) : null),
       externalUrl,
       relatedAnime,
     };

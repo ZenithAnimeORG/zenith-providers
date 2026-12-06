@@ -5,7 +5,7 @@ import providerExport, {
   extractMalId,
   DEFAULT_ANIME_SKIP_CLIENT_ID,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk/broker";
+import { ProviderContext } from "@zenith/sdk";
 
 const provider = providerExport.definition;
 
@@ -277,7 +277,7 @@ describe("AnimeSkip Provider (TypeScript)", () => {
 
       const result = await provider.test!(mockContext);
       expect(result.success).toBe(false);
-      expect(result.error).toContain("HTTP 401");
+      expect((result as { error?: string }).error).toContain("HTTP 401");
     });
 
     it("returns valid probe status info", async () => {

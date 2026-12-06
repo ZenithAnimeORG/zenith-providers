@@ -1,6 +1,5 @@
 import { defineProvider } from "@zenith/sdk/provider";
-import { ProviderSubtitle } from "@zenith/sdk/models";
-import { ProviderContext } from "@zenith/sdk/broker";
+import type { ProviderContext, ProviderSubtitle } from "@zenith/sdk";
 import "@zenith/sdk/dispatcher";
 
 declare const __ZENITH_OPENSUBTITLES_API_KEY__: string | undefined;
@@ -83,7 +82,7 @@ export default defineProvider({
       isOperational: hasKey,
       details: {
         service: "OpenSubtitles REST API v1",
-        hasApiKey: hasKey,
+        hasApiKey: String(hasKey),
         note: hasKey ? "API key configured" : "API key required in extension settings",
       },
       latencyMs: Date.now() - start,

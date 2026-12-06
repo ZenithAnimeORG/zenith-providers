@@ -6,7 +6,7 @@ import providerExport, {
   parseMediaItem,
   parseMediaDetails,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk/broker";
+import { ProviderContext } from "@zenith/sdk";
 
 const provider = providerExport.definition;
 
@@ -164,10 +164,15 @@ describe("AniList Provider (TypeScript)", () => {
 
       const res = await provider.test!(mockContext);
       expect(res.success).toBe(false);
-      expect(res.error).toContain("Network connection refused");
+      expect((res as { error?: string }).error).toContain("Network connection refused");
     });
 
     it("probes status", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { Page: { media: [{ id: 1 }] } } }),
+      });
       const res = await provider.probeStatus!(mockContext);
       expect(res.status).toBe("OK");
       expect(res.isOperational).toBe(true);
@@ -175,6 +180,11 @@ describe("AniList Provider (TypeScript)", () => {
     });
 
     it("executes ping action", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { Page: { media: [{ id: 1 }] } } }),
+      });
       const res = await provider.executeAction!("ping", mockContext);
       expect(res).toContain("AniList GraphQL reachable");
     });

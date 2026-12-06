@@ -3,7 +3,7 @@ import providerExport, {
   OPEN_SUBTITLES_BASE_URL,
   getApiKey,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk/broker";
+import { ProviderContext } from "@zenith/sdk";
 
 const provider = providerExport.definition;
 
@@ -280,7 +280,7 @@ describe("OpenSubtitles Provider (TypeScript)", () => {
       delete settings.api_key;
       const result = await provider.test!(mockContext);
       expect(result.success).toBe(false);
-      expect(result.error).toContain("API-ключ");
+      expect((result as { error?: string }).error).toContain("API-ключ");
     });
 
     it("reports DEGRADED probe status when api_key is unset", async () => {
@@ -319,7 +319,7 @@ describe("OpenSubtitles Provider (TypeScript)", () => {
 
       const result = await provider.test!(mockContext);
       expect(result.success).toBe(false);
-      expect(result.error).toContain("401");
+      expect((result as { error?: string }).error).toContain("401");
     });
 
     it("reports test failure when network call rejects", async () => {
@@ -327,7 +327,7 @@ describe("OpenSubtitles Provider (TypeScript)", () => {
 
       const result = await provider.test!(mockContext);
       expect(result.success).toBe(false);
-      expect(result.error).toContain("Network offline");
+      expect((result as { error?: string }).error).toContain("Network offline");
     });
 
     it("returns valid probe status info when api_key is configured", async () => {

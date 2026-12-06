@@ -9,7 +9,7 @@ import providerExport, {
   getBaseApiUrl,
   getBaseDomain,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk/broker";
+import { ProviderContext } from "@zenith/sdk";
 
 const provider = providerExport.definition;
 
@@ -363,10 +363,15 @@ describe("AniLibria Provider (TypeScript)", () => {
 
       const res = await provider.test!(mockContext);
       expect(res.success).toBe(false);
-      expect(res.error).toContain("503");
+      expect((res as { error?: string }).error).toContain("503");
     });
 
     it("returns probe status with base URL", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: [] }),
+      });
       const status = await provider.probeStatus!(mockContext);
       expect(status.status).toBe("OK");
       expect(status.isOperational).toBe(true);

@@ -1,18 +1,23 @@
 import { defineProvider } from "@zenith/sdk/provider";
 import { loadHtml } from "@zenith/sdk/dom";
-import {
+import type {
   CatalogMediaDetails,
   CatalogMediaItem,
   CatalogSearchResult,
   CatalogSection,
+  FilterGroup,
   MediaRef,
+  ProviderContext,
   ProviderEpisode,
   ProviderMediaStream,
   ProviderTranslationType,
   ProviderVideoSource,
-} from "@zenith/sdk/models";
-import { ProviderContext } from "@zenith/sdk/broker";
+} from "@zenith/sdk";
 import "@zenith/sdk/dispatcher";
+import { resolveUrl } from "../../../shared/http.js";
+import { runProbe, runTest } from "../../../shared/probe.js";
+import { extractQueryCandidates, titleSimilarity } from "../../../shared/text.js";
+import { parseFloatSafe, parseIntSafe, parseYear } from "../../../shared/media.js";
 
 declare const __ZENITH_YUMMY_PUBLIC_TOKEN__: string | undefined;
 declare const __ZENITH_YUMMY_PRIVATE_TOKEN__: string | undefined;
@@ -32,7 +37,7 @@ export const DEFAULT_PRIVATE_TOKEN =
   typeof __ZENITH_YUMMY_PRIVATE_TOKEN__ !== "undefined" ? __ZENITH_YUMMY_PRIVATE_TOKEN__ : "";
 
 const USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 
 const PLAYER_PREFIX_REGEX = /^(?:Плеер\s+)?(?:Kodik|Sibnet|CVH|Aksor|Alloha|Плеер)\s*/i;
 const CLEANING_REGEX = /(?:^|[\s(])(?:Озвучка|Дубляж|Dub|Dubbing|Voice|Voiceover|VO)(?:[\s)]|$)/gi;
@@ -94,13 +99,7 @@ export function parseSearchResults(data: any): any[] {
 }
 
 export function parseVideosPayload(data: any): any[] {
-  if (!data) return [];
-  if (Array.isArray(data)) return data;
-  if (typeof data === "object") {
-    const list = data.response ?? data.results ?? data.data;
-    if (Array.isArray(list)) return list;
-  }
-  return [];
+  return parseSearchResults(data);
 }
 
 export function cleanTranslationName(rawName: string): string {
@@ -116,22 +115,87 @@ export function cleanTranslationName(rawName: string): string {
 
 export function extractShikimoriId(mediaRef: MediaRef): number | null {
   if (mediaRef.externalIds?.shikimori) {
-    const p = parseInt(String(mediaRef.externalIds.shikimori), 10);
-    if (!isNaN(p)) return p;
+    const p = Number.parseInt(String(mediaRef.externalIds.shikimori), 10);
+    if (!Number.isNaN(p)) return p;
   }
   const idStr = String(mediaRef.id || "");
   if (idStr.startsWith("shikimori:")) {
-    const p = parseInt(idStr.substring("shikimori:".length).replace(/[^0-9]/g, ""), 10);
-    if (!isNaN(p)) return p;
+    const p = Number.parseInt(idStr.substring("shikimori:".length).replace(/[^0-9]/g, ""), 10);
+    if (!Number.isNaN(p)) return p;
   }
   return null;
 }
 
-async function fetchYummy(
-  endpointPath: string,
-  context: ProviderContext,
-  init?: any
-): Promise<any> {
+function normalizePosterUrl(rawPoster: unknown): string | null {
+  if (typeof rawPoster !== "string" || !rawPoster.trim()) return null;
+  const trimmed = rawPoster.trim();
+  if (trimmed.startsWith("//")) return `https:${trimmed}`;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return resolveUrl("https://static.yani.tv", trimmed);
+}
+
+function mapYummyItem(r: any): CatalogMediaItem {
+  const animeId = String(r.anime_id ?? r.id ?? "");
+  const title = String(r.title ?? r.name ?? "");
+  const posterUrl = normalizePosterUrl(
+    r.poster?.big || r.poster?.fullsize || r.poster?.huge || r.poster?.medium || r.poster_url,
+  );
+  const rawScore = r.rating?.average ?? r.rating ?? r.score;
+  const score = parseFloatSafe(rawScore) ?? null;
+  const year = parseYear(r.year) ?? null;
+  const totalEpisodes = parseIntSafe(r.episodes?.count ?? r.episodes_count) ?? null;
+  const externalIds: Record<string, string> = {};
+  const shiki = r.remote_ids?.shikimori_id ?? r.remote_ids?.shikimori;
+  if (shiki) externalIds.shikimori = String(shiki);
+  const mal = r.remote_ids?.mal_id ?? r.remote_ids?.myanimelist_id;
+  if (mal) externalIds.mal = String(mal);
+
+  return {
+    mediaRef: {
+      id: animeId,
+      title,
+      ...(Object.keys(externalIds).length > 0 ? { externalIds } : {}),
+      alternateTitles: [r.title_orig, r.title_romaji, r.title_en].filter(
+        (x: unknown): x is string => typeof x === "string" && x.trim().length > 0,
+      ),
+    },
+    title,
+    originalTitle: r.title_orig || r.title_romaji || null,
+    posterUrl,
+    score,
+    year,
+    totalEpisodes,
+  };
+}
+
+function pickBestYummyMatch(results: any[], mediaRef: MediaRef, shikimoriId: number | null): any | null {
+  if (results.length === 0) return null;
+  if (shikimoriId != null) {
+    const byShiki = results.find(
+      (r: any) =>
+        Number(r.remote_ids?.shikimori_id) === shikimoriId ||
+        Number(r.remote_ids?.shikimori) === shikimoriId,
+    );
+    if (byShiki) return byShiki;
+  }
+
+  const targetTitle = mediaRef.title || "";
+  let best = results[0];
+  let bestScore = -1;
+  for (const r of results) {
+    const candidates = [r.title, r.title_orig, r.title_romaji, r.title_en].filter(
+      (v: unknown): v is string => typeof v === "string" && v.length > 0,
+    );
+    const score = candidates.reduce((max, c) => Math.max(max, titleSimilarity(targetTitle, c)), 0);
+    if (score > bestScore) {
+      bestScore = score;
+      best = r;
+    }
+  }
+  return best;
+}
+
+async function fetchYummy(endpointPath: string, context: ProviderContext, init?: any): Promise<any> {
   const base = await getBaseUrl(context);
   const pub = await getPublicToken(context);
   const priv = await getPrivateToken(context);
@@ -145,12 +209,8 @@ async function fetchYummy(
     ...(init?.headers || {}),
   };
 
-  if (pub) {
-    headers["X-Application-Token"] = pub;
-  }
-  if (priv) {
-    headers["Authorization"] = `Bearer ${priv}`;
-  }
+  if (pub) headers["X-Application-Token"] = pub;
+  if (priv) headers["Authorization"] = `Bearer ${priv}`;
 
   const response = await context.fetch(url, { ...init, headers });
   if (!response.ok) {
@@ -161,53 +221,66 @@ async function fetchYummy(
 
 export default defineProvider({
   async test(context) {
-    const start = Date.now();
-    try {
+    return runTest(async () => {
       const results = await fetchYummy("search?q=Horimiya", context);
       const items = parseSearchResults(results);
-      const latency = Date.now() - start;
       return {
-        success: true,
+        ok: true,
         message: `YummyAnime API активен. Найдено результатов: ${items.length}`,
-        latencyMs: latency,
       };
-    } catch (e: any) {
-      return {
-        success: false,
-        error: `Ошибка доступа к YummyAnime API: ${e?.message || String(e)}`,
-        latencyMs: Date.now() - start,
-      };
-    }
+    });
   },
 
   async probeStatus(context) {
-    const start = Date.now();
-    const base = await getBaseUrl(context);
-    return {
-      status: "OK",
-      isOperational: true,
-      details: { domain: base },
-      latencyMs: Date.now() - start,
-    };
+    return runProbe(async () => {
+      const base = await getBaseUrl(context);
+      await fetchYummy("search?q=Horimiya&limit=1", context);
+      return {
+        ok: true,
+        status: "OK",
+        details: { domain: base },
+      };
+    });
   },
 
   async executeAction(actionId, context) {
     if (actionId === "ping") {
       const base = await getBaseUrl(context);
+      await fetchYummy("search?q=Horimiya&limit=1", context);
       return `YummyAnime domain reachable: ${base}`;
     }
     throw new Error(`Unsupported action: ${actionId}`);
   },
 
-  async getSources(mediaRef, context) {
-    const animeName = mediaRef.title || "";
-    if (!animeName.trim()) return [];
+  async getFilters(): Promise<FilterGroup[]> {
+    return [
+      {
+        name: "Каталог",
+        filters: [
+          {
+            type: "select",
+            id: "sort",
+            name: "Сортировка",
+            options: ["popular", "rating", "updates", "year"],
+            defaultIndex: 0,
+          },
+        ],
+      },
+    ];
+  },
+
+  async getSources(mediaRef, context, episodeNumber) {
+    const queries = Array.from(
+      new Set(
+        extractQueryCandidates(mediaRef, true).flatMap((q) => {
+          const cleaned = cleanForSearch(q);
+          return cleaned && cleaned !== q ? [q, cleaned] : [q];
+        }),
+      ),
+    );
+    if (queries.length === 0) return [];
 
     const shikimoriId = extractShikimoriId(mediaRef);
-
-    const cleanTitle = cleanForSearch(animeName);
-    const queries = Array.from(new Set([animeName, cleanTitle].filter(Boolean)));
-
     let matchedAnime: any = null;
 
     for (const q of queries) {
@@ -215,19 +288,7 @@ export default defineProvider({
         const searchRes = await fetchYummy(`search?q=${encodeURIComponent(q)}`, context);
         const results = parseSearchResults(searchRes);
         if (results.length > 0) {
-          if (shikimoriId != null) {
-            matchedAnime = results.find(
-              (r: any) =>
-                r.remote_ids?.shikimori_id === shikimoriId ||
-                r.remote_ids?.shikimori === shikimoriId
-            );
-          }
-          if (!matchedAnime) {
-            matchedAnime =
-              results.find((r: any) =>
-                String(r.title || "").toLowerCase().includes(animeName.toLowerCase())
-              ) || results[0];
-          }
+          matchedAnime = pickBestYummyMatch(results, mediaRef, shikimoriId);
           if (matchedAnime) break;
         }
       } catch {
@@ -266,11 +327,9 @@ export default defineProvider({
       const groupKey = `${player} (${dubbing})`;
 
       const embedUrl = embed.startsWith("//") ? `https:${embed}` : embed;
-      let epNum =
-        typeof video.number === "number"
-          ? video.number
-          : parseInt(String(video.number ?? 1), 10);
-      if (isNaN(epNum)) epNum = 1;
+      const epNum = parseIntSafe(video.number) ?? 1;
+
+      if (episodeNumber != null && epNum !== episodeNumber) continue;
 
       if (!translationMap[groupKey]) {
         translationMap[groupKey] = [];
@@ -301,10 +360,9 @@ export default defineProvider({
     return sources;
   },
 
-  async resolveEpisode(episode, context) {
+  async resolveEpisode(episode, context): Promise<ProviderMediaStream[]> {
     const url = episode.url;
 
-    // Handle Sibnet video streams
     if (url.includes("video.sibnet.ru") || url.includes("sibnet.ru")) {
       try {
         const fullUrl = url.startsWith("//") ? `https:${url}` : url;
@@ -320,7 +378,7 @@ export default defineProvider({
           const match =
             /src:\s*['"]((?:https?:\/\/[^'"]+)?\/v\/[^'"]+)['"]/.exec(html) ||
             /['"](\/v\/[^'"]+\.mp4)['"]/.exec(html);
-          if (match && match[1]) {
+          if (match?.[1]) {
             const directPath = match[1];
             const directUrl = directPath.startsWith("http")
               ? directPath
@@ -336,11 +394,10 @@ export default defineProvider({
           }
         }
       } catch {
-        // Fall back to returning player url
+        // Fall back to player URL
       }
     }
 
-    // Handle Kodik video embeds
     if (url.includes("kodik.info") || url.includes("kodik.biz")) {
       const directUrl = url.startsWith("//") ? `https:${url}` : url;
       return [
@@ -362,9 +419,21 @@ export default defineProvider({
     ];
   },
 
-  async getSearch(query, page, pageSize, context) {
+  async getSearch(query, page, pageSize, context, filters): Promise<CatalogSearchResult> {
     const cleanQuery = cleanForSearch(query || "");
-    if (!cleanQuery) return { items: [], hasNextPage: false };
+    const safePage = Math.max(1, Math.floor(Number(page) || 1));
+    const safeSize = Math.max(1, Math.min(50, Math.floor(Number(pageSize) || 20)));
+
+    if (!cleanQuery) {
+      const sort = typeof filters?.sort === "string" ? filters.sort : "popular";
+      try {
+        const res = await fetchYummy(`anime?sort=${encodeURIComponent(sort)}&page=${safePage}&limit=${safeSize}`, context);
+        const items = parseSearchResults(res).map(mapYummyItem);
+        return { items, hasNextPage: items.length >= safeSize };
+      } catch {
+        return { items: [], hasNextPage: false };
+      }
+    }
 
     const mode = await getProviderMode(context);
     if (mode === "SCRAPING") {
@@ -386,142 +455,114 @@ export default defineProvider({
             const idMatch = href.match(/\/catalog\/item\/([^./?]+)/);
             if (title && idMatch && !seenIds.has(idMatch[1])) {
               seenIds.add(idMatch[1]);
-              const posterUrl = poster ? (poster.startsWith("http") ? poster : `https://yummyanime.tv${poster}`) : null;
               scrapedItems.push({
                 mediaRef: { id: idMatch[1], title },
                 title,
-                posterUrl,
+                posterUrl: resolveUrl("https://yummyanime.tv", poster),
               });
             }
           });
           if (scrapedItems.length > 0) {
             return {
-              items: scrapedItems.slice(0, pageSize),
-              hasNextPage: scrapedItems.length > pageSize,
+              items: scrapedItems.slice(0, safeSize),
+              hasNextPage: scrapedItems.length > safeSize,
             };
           }
         }
-      } catch (e: any) {
-        context.logger?.warn?.(`YummyAnime scraping fallback: ${e?.message || e}`);
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        context.logger?.warn?.(`YummyAnime scraping fallback: ${msg}`);
       }
     }
 
     try {
       const searchRes = await fetchYummy(`search?q=${encodeURIComponent(cleanQuery)}`, context);
-      const results = parseSearchResults(searchRes);
-      const items: CatalogMediaItem[] = results.map((r: any) => {
-        const animeId = String(r.anime_id ?? r.id ?? "");
-        const title = String(r.title ?? r.name ?? "");
-        const rawPoster = r.poster?.big || r.poster?.fullsize || r.poster?.medium || r.poster_url || null;
-        const posterUrl = rawPoster && rawPoster.startsWith("//") ? `https:${rawPoster}` : rawPoster;
-        const score = typeof r.rating === "number" ? r.rating : (r.score != null ? parseFloat(String(r.score)) : null);
-        const year = r.year != null ? parseInt(String(r.year), 10) : null;
-        const totalEpisodes = r.episodes_count != null ? parseInt(String(r.episodes_count), 10) : null;
-        return {
-          mediaRef: {
-            id: animeId,
-            title,
-            externalIds: {
-              ...(r.remote_ids?.shikimori_id ? { shikimori: String(r.remote_ids.shikimori_id) } : {}),
-              ...(r.remote_ids?.shikimori ? { shikimori: String(r.remote_ids.shikimori) } : {}),
-              ...(r.remote_ids?.mal_id ? { mal: String(r.remote_ids.mal_id) } : {}),
-            },
-            alternateTitles: [r.title_orig, r.title_romaji, r.title_en].filter(Boolean),
-          },
-          title,
-          originalTitle: r.title_orig || r.title_romaji || null,
-          posterUrl,
-          score: isNaN(score as number) ? null : score,
-          year: isNaN(year as number) ? null : year,
-          totalEpisodes: isNaN(totalEpisodes as number) ? null : totalEpisodes,
-        };
-      });
+      const items = parseSearchResults(searchRes).map(mapYummyItem);
       return {
         items,
-        hasNextPage: items.length >= pageSize,
+        hasNextPage: items.length >= safeSize,
       };
     } catch {
       return { items: [], hasNextPage: false };
     }
   },
 
-  async getDetails(mediaRef, context) {
-    let animeId = mediaRef.id;
+  async getDetails(mediaRef, context): Promise<CatalogMediaDetails> {
+    const animeId = mediaRef.id;
     const shikimoriId = extractShikimoriId(mediaRef);
-    let data: any = null;
+    let raw: any = null;
 
-    if (animeId && !animeId.startsWith("shikimori:") && !isNaN(parseInt(animeId, 10))) {
+    if (animeId && !animeId.startsWith("shikimori:") && !Number.isNaN(Number.parseInt(animeId, 10))) {
       try {
-        data = await fetchYummy(`anime/${animeId}`, context);
+        const res = await fetchYummy(`anime/${animeId}`, context);
+        raw = res?.response ?? res;
       } catch {
-        data = null;
+        raw = null;
       }
     }
 
-    if (!data) {
+    if (!raw) {
       const title = cleanForSearch(mediaRef.title || "");
       if (title) {
         try {
           const searchRes = await fetchYummy(`search?q=${encodeURIComponent(title)}`, context);
           const results = parseSearchResults(searchRes);
-          let match: any = null;
-          if (shikimoriId != null) {
-            match = results.find(
-              (r: any) =>
-                r.remote_ids?.shikimori_id === shikimoriId ||
-                r.remote_ids?.shikimori === shikimoriId
-            );
-          }
-          if (!match && results.length > 0) {
-            match = results[0];
-          }
+          const match = pickBestYummyMatch(results, mediaRef, shikimoriId);
           if (match?.anime_id) {
             try {
-              data = await fetchYummy(`anime/${match.anime_id}`, context);
+              const fullRes = await fetchYummy(`anime/${match.anime_id}`, context);
+              raw = fullRes?.response ?? fullRes ?? match;
             } catch {
-              data = match;
+              raw = match;
             }
           } else {
-            data = match;
+            raw = match;
           }
         } catch {
-          data = null;
+          raw = null;
         }
       }
     }
 
-    const title = data?.title || mediaRef.title || "";
-    const rawPoster = data?.poster?.big || data?.poster?.fullsize || data?.poster?.medium || null;
-    const posterUrl = rawPoster && rawPoster.startsWith("//") ? `https:${rawPoster}` : rawPoster;
-    const rawBanner = data?.banner?.big || data?.banner?.fullsize || data?.banner || null;
-    const bannerUrl = rawBanner && rawBanner.startsWith("//") ? `https:${rawBanner}` : rawBanner;
-    const score = typeof data?.rating === "number" ? data.rating : (data?.score != null ? parseFloat(String(data.score)) : null);
-    const year = data?.year != null ? parseInt(String(data.year), 10) : null;
-    const episodesCount = data?.episodes_count != null ? parseInt(String(data.episodes_count), 10) : null;
-    const genres = Array.isArray(data?.genres) ? data.genres.map((g: any) => typeof g === "string" ? g : (g.name || g.title || "")).filter(Boolean) : [];
-    const studios = Array.isArray(data?.studios) ? data.studios.map((s: any) => typeof s === "string" ? s : (s.name || s.title || "")).filter(Boolean) : [];
+    const title = raw?.title || mediaRef.title || "";
+    const posterUrl = normalizePosterUrl(raw?.poster?.big || raw?.poster?.fullsize || raw?.poster?.medium);
+    const bannerUrl = normalizePosterUrl(raw?.banner?.big || raw?.banner?.fullsize || raw?.banner);
+    const score = parseFloatSafe(raw?.rating?.average ?? raw?.rating ?? raw?.score) ?? null;
+    const year = parseYear(raw?.year) ?? null;
+    const episodesCount = parseIntSafe(raw?.episodes?.count ?? raw?.episodes_count) ?? null;
+    const genres = Array.isArray(raw?.genres)
+      ? raw.genres.map((g: any) => (typeof g === "string" ? g : g.name || g.title || "")).filter(Boolean)
+      : [];
+    const studios = Array.isArray(raw?.studios)
+      ? raw.studios.map((s: any) => (typeof s === "string" ? s : s.name || s.title || "")).filter(Boolean)
+      : [];
+    const status = typeof raw?.anime_status?.title === "string"
+      ? raw.anime_status.title
+      : typeof raw?.status === "string"
+        ? raw.status
+        : null;
 
     return {
       mediaRef: {
         ...mediaRef,
-        id: String(data?.anime_id || mediaRef.id),
+        id: String(raw?.anime_id || mediaRef.id),
         title,
       },
       title,
-      originalTitle: data?.title_orig || data?.title_romaji || null,
-      description: data?.description || data?.synopsis || null,
+      originalTitle: raw?.title_orig || raw?.title_romaji || null,
+      description: raw?.description || raw?.synopsis || null,
       posterUrl,
       bannerUrl,
-      score: isNaN(score as number) ? null : score,
-      year: isNaN(year as number) ? null : year,
-      episodesCount: isNaN(episodesCount as number) ? null : episodesCount,
+      score,
+      year,
+      episodesCount,
       genres,
       studios,
-      status: data?.status || null,
+      status,
     };
   },
 
-  async getHomeSections(context) {
+  async getHomeSections(context): Promise<CatalogSection[]> {
     const [popular, latest] = await Promise.all([
       this.getPopular!(1, 10, context).catch(() => []),
       this.getLatest!(1, 10, context).catch(() => []),
@@ -539,32 +580,7 @@ export default defineProvider({
   async getPopular(page, pageSize, context) {
     try {
       const res = await fetchYummy(`anime?sort=popular&page=${page}&limit=${pageSize}`, context);
-      const results = parseSearchResults(res);
-      if (results.length > 0) {
-        return results.map((r: any) => {
-          const rawPoster = r.poster?.big || r.poster?.medium || null;
-          return {
-            mediaRef: { id: String(r.anime_id || r.id), title: r.title },
-            title: r.title,
-            posterUrl: rawPoster && rawPoster.startsWith("//") ? `https:${rawPoster}` : rawPoster,
-            score: r.rating ?? r.score ?? null,
-            year: r.year ?? null,
-          };
-        });
-      }
-    } catch {}
-
-    try {
-      const fallback = await fetchYummy("search?q=Horimiya", context);
-      return parseSearchResults(fallback).slice(0, pageSize).map((r: any) => {
-        const rawPoster = r.poster?.big || r.poster?.medium || null;
-        return {
-          mediaRef: { id: String(r.anime_id || r.id), title: r.title },
-          title: r.title,
-          posterUrl: rawPoster && rawPoster.startsWith("//") ? `https:${rawPoster}` : rawPoster,
-          score: r.rating ?? null,
-        };
-      });
+      return parseSearchResults(res).map(mapYummyItem);
     } catch {
       return [];
     }
@@ -573,17 +589,7 @@ export default defineProvider({
   async getLatest(page, pageSize, context) {
     try {
       const res = await fetchYummy(`anime?sort=updates&page=${page}&limit=${pageSize}`, context);
-      const results = parseSearchResults(res);
-      return results.map((r: any) => {
-        const rawPoster = r.poster?.big || r.poster?.medium || null;
-        return {
-          mediaRef: { id: String(r.anime_id || r.id), title: r.title },
-          title: r.title,
-          posterUrl: rawPoster && rawPoster.startsWith("//") ? `https:${rawPoster}` : rawPoster,
-          score: r.rating ?? r.score ?? null,
-          year: r.year ?? null,
-        };
-      });
+      return parseSearchResults(res).map(mapYummyItem);
     } catch {
       return [];
     }
@@ -594,29 +600,12 @@ export default defineProvider({
     if (!title) return null;
 
     const shikimoriId = extractShikimoriId(mediaRef);
-
     try {
       const searchRes = await fetchYummy(`search?q=${encodeURIComponent(title)}`, context);
       const results = parseSearchResults(searchRes);
-      if (results.length === 0) return null;
-
-      let match: any = null;
-      if (shikimoriId != null) {
-        match = results.find(
-          (r: any) =>
-            r.remote_ids?.shikimori_id === shikimoriId ||
-            r.remote_ids?.shikimori === shikimoriId
-        );
-      }
-      if (!match) {
-        match = results[0];
-      }
-
-      const poster = match?.poster;
-      const rawPoster = poster?.big || poster?.fullsize || poster?.medium || null;
-      if (!rawPoster) return null;
-      if (rawPoster.startsWith("//")) return `https:${rawPoster}`;
-      return rawPoster;
+      const match = pickBestYummyMatch(results, mediaRef, shikimoriId);
+      if (!match) return null;
+      return normalizePosterUrl(match?.poster?.big || match?.poster?.fullsize || match?.poster?.medium);
     } catch {
       return null;
     }

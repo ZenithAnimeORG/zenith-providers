@@ -8,11 +8,10 @@ import providerExport, {
   classifyTranslationType,
   isAnubisChallenge,
   solveAnubisChallenge,
-  parseInlineItems,
   getAuthCookies,
   fetchWithMirror,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk/broker";
+import { ProviderContext } from "@zenith/sdk";
 
 const provider = providerExport.definition;
 
@@ -159,11 +158,11 @@ describe("HDRezka Provider (TypeScript)", () => {
       expect(res.status).toBe("OK");
       expect(res.isOperational).toBe(true);
       expect(res.details?.mirror).toBe("hdrezka.me");
-      expect(res.details?.hasAuth).toBe(false);
+      expect(res.details?.hasAuth).toBe("false");
 
       settings.auth_cookies = "dle_user_id=123";
       const resWithAuth = await provider.probeStatus!(mockContext);
-      expect(resWithAuth.details?.hasAuth).toBe(true);
+      expect(resWithAuth.details?.hasAuth).toBe("true");
     });
 
     it("executes ping action", async () => {
@@ -200,7 +199,7 @@ describe("HDRezka Provider (TypeScript)", () => {
 
       const res = await provider.test!(mockContext);
       expect(res.success).toBe(false);
-      expect(res.error).toContain("Все зеркала HDRezka заблокированы (Ошибка доступа 105)");
+      expect((res as { error?: string }).error).toContain("Все зеркала HDRezka заблокированы (Ошибка доступа 105)");
     });
   });
 
@@ -455,115 +454,13 @@ describe("HDRezka Provider (TypeScript)", () => {
     });
   });
 
-  describe("Catalog Operations", () => {
-    it("searches catalog items", async () => {
-      const searchHtml = `
-        <html>
-          <div class="b-content__inline_item">
-            <div class="b-content__inline_item-link">
-              <a href="/anime/12345-horimiya.html">Хоримия</a>
-            </div>
-            <img src="/uploads/images/horimiya.jpg" />
-            <div class="b-content__inline_item-misc">2021, Япония, Аниме</div>
-          </div>
-        </html>
-      `;
-
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: async () => searchHtml,
-      });
-
-      const res = await provider.getSearch!("Хоримия", 1, 20, mockContext);
-      expect(res.items).toHaveLength(1);
-      expect(res.items[0].title).toBe("Хоримия");
-      expect(res.items[0].year).toBe(2021);
-      expect(res.items[0].posterUrl).toBe("https://hdrezka.me/uploads/images/horimiya.jpg");
-    });
-
-    it("gets media details", async () => {
-      const detailsHtml = `
-        <html>
-          <div class="b-post__title"><h1>Хоримия</h1></div>
-          <div class="b-post__origtitle">Horimiya</div>
-          <div class="b-post__description_text">История Кёко Хори и Идзуми Миямуры.</div>
-          <div class="b-sidecover"><img src="/uploads/images/horimiya-cover.jpg" /></div>
-        </html>
-      `;
-
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: async () => detailsHtml,
-      });
-
-      const details = await provider.getDetails!(
-        { id: "/anime/12345-horimiya.html", title: "Хоримия" },
-        mockContext
-      );
-      expect(details.title).toBe("Хоримия");
-      expect(details.originalTitle).toBe("Horimiya");
-      expect(details.description).toContain("История Кёко Хори");
-      expect(details.posterUrl).toBe("https://hdrezka.me/uploads/images/horimiya-cover.jpg");
-    });
-
-    it("parses inline items with parseInlineItems", () => {
-      const html = `
-        <div class="b-content__inline_item">
-          <div class="b-content__inline_item-link">
-            <a href="/anime/123-horimiya.html">Horimiya</a>
-          </div>
-          <img src="/uploads/images/horimiya.jpg" />
-          <div class="b-content__inline_item-misc">2021, Аниме</div>
-        </div>
-      `;
-      const items = parseInlineItems(html, "hdrezka.me");
-      expect(items).toHaveLength(1);
-      expect(items[0].title).toBe("Horimiya");
-      expect(items[0].mediaRef.id).toBe("/anime/123-horimiya.html");
-      expect(items[0].posterUrl).toBe("https://hdrezka.me/uploads/images/horimiya.jpg");
-      expect(items[0].year).toBe(2021);
-    });
-
-    it("fetches popular and latest items via getPopular and getLatest", async () => {
-      const sampleHtml = `
-        <div class="b-content__inline_item">
-          <div class="b-content__inline_item-link"><a href="/anime/1.html">Popular Anime</a></div>
-          <img src="/1.jpg" />
-        </div>
-      `;
-      mockFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        text: async () => sampleHtml,
-      });
-
-      const pop = await provider.getPopular!(1, 10, mockContext);
-      expect(pop).toHaveLength(1);
-      expect(pop[0].title).toBe("Popular Anime");
-
-      const latest = await provider.getLatest!(1, 10, mockContext);
-      expect(latest).toHaveLength(1);
-    });
-
-    it("fetches home sections via getHomeSections", async () => {
-      const sampleHtml = `
-        <div class="b-content__inline_item">
-          <div class="b-content__inline_item-link"><a href="/anime/1.html">Section Anime</a></div>
-          <img src="/1.jpg" />
-        </div>
-      `;
-      mockFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        text: async () => sampleHtml,
-      });
-
-      const sections = await provider.getHomeSections!(mockContext);
-      expect(sections).toHaveLength(2);
-      expect(sections[0].title).toBe("Популярные фильмы и сериалы");
-      expect(sections[1].title).toBe("Новинки");
+  describe("Non-Catalog Contract", () => {
+    it("does not expose CATALOG methods (media source only)", () => {
+      expect(provider.getSearch).toBeUndefined();
+      expect(provider.getDetails).toBeUndefined();
+      expect(provider.getHomeSections).toBeUndefined();
+      expect(provider.getPopular).toBeUndefined();
+      expect(provider.getLatest).toBeUndefined();
     });
   });
 
@@ -589,25 +486,6 @@ describe("HDRezka Provider (TypeScript)", () => {
       );
 
       expect(poster).toBe("https://hdrezka.me/uploads/images/horimiya.jpg");
-    });
-
-    it("supports API mode search when providerMode is API", async () => {
-      settings["providerMode"] = "API";
-      const searchHtml = `
-        <div class="b-content__inline_item">
-          <div class="b-content__inline_item-link"><a href="/films/100-horimiya.html">Horimiya (API)</a></div>
-          <img src="/poster.jpg" />
-        </div>
-      `;
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: async () => searchHtml,
-      });
-
-      const res = await provider.getSearch!("Horimiya", 1, 20, mockContext);
-      expect(res.items).toHaveLength(1);
-      expect(res.items[0].title).toBe("Horimiya (API)");
     });
   });
 });

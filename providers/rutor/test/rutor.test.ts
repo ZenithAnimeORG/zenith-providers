@@ -7,7 +7,7 @@ import providerExport, {
   parseRutorHtml,
   getEffectiveMirror,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk/broker";
+import { ProviderContext } from "@zenith/sdk";
 
 const provider = providerExport.definition;
 
@@ -196,7 +196,7 @@ describe("RuTor Torrent Provider (TypeScript)", () => {
 
       const res = await provider.test!(mockContext);
       expect(res.success).toBe(false);
-      expect(res.error).toContain("502");
+      expect((res as { error?: string }).error).toContain("502");
     });
 
     it("returns probe status with mirror URL", async () => {

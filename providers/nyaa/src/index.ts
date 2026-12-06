@@ -1,8 +1,14 @@
 import { defineProvider } from "@zenith/sdk/provider";
-import { MediaRef, ProviderTorrentSource } from "@zenith/sdk/models";
-import { ProviderContext } from "@zenith/sdk/broker";
+import type { MediaRef, ProviderContext, ProviderTorrentSource } from "@zenith/sdk";
 import { loadHtml } from "@zenith/sdk/dom";
 import "@zenith/sdk/dispatcher";
+import { buildMirrorList } from "../../../shared/http.js";
+
+const DEFAULT_NYAA_MIRRORS = ["https://nyaa.si", "https://nyaa.land"] as const;
+const NYAA_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+  Accept: "application/rss+xml, application/xml, text/xml",
+};
 
 export const DEFAULT_NYAA_TRACKERS = [
   "http://nyaa.tracker.wf:7777/announce",
@@ -134,37 +140,40 @@ export async function getEffectiveMirror(context: ProviderContext): Promise<stri
   return "https://nyaa.si";
 }
 
+async function getNyaaMirrors(context: ProviderContext): Promise<string[]> {
+  const configured = (await context.getSetting("mirror"))?.trim();
+  return buildMirrorList(configured && configured.startsWith("http") ? configured : null, DEFAULT_NYAA_MIRRORS);
+}
+
 export default defineProvider({
   async test(context) {
     const start = Date.now();
-    try {
-      const mirror = await getEffectiveMirror(context);
-      const res = await context.fetch(`${mirror}/?page=rss`, {
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
-          Accept: "application/rss+xml, application/xml, text/xml",
-        },
-      });
-      const latencyMs = Date.now() - start;
-      if (res.status >= 200 && res.status < 400) {
-        return {
-          success: true,
-          message: `Nyaa доступен (${mirror})`,
-          latencyMs,
-        };
+    const mirrors = await getNyaaMirrors(context);
+    let lastError = "";
+    for (const mirror of mirrors) {
+      try {
+        const res = await context.fetch(`${mirror}/?page=rss`, { headers: NYAA_HEADERS });
+        if (!res) continue;
+        const latencyMs = Date.now() - start;
+        if (res.status >= 200 && res.status < 400) {
+          return {
+            success: true,
+            message: `Nyaa доступен (${mirror})`,
+            latencyMs,
+          };
+        }
+        lastError = `Nyaa вернул статус HTTP ${res.status}`;
+      } catch (e: any) {
+        if (!lastError) {
+          lastError = `Ошибка подключения к Nyaa: ${e?.message || String(e)}`;
+        }
       }
-      return {
-        success: false,
-        error: `Nyaa вернул статус HTTP ${res.status}`,
-        latencyMs,
-      };
-    } catch (e: any) {
-      return {
-        success: false,
-        error: `Ошибка подключения к Nyaa: ${e?.message || String(e)}`,
-        latencyMs: Date.now() - start,
-      };
     }
+    return {
+      success: false,
+      error: lastError || "Nyaa недоступен",
+      latencyMs: Date.now() - start,
+    };
   },
 
   async probeStatus(context) {
@@ -194,34 +203,34 @@ export default defineProvider({
       queries.push(mediaRef.id);
     }
 
-    const mirror = await getEffectiveMirror(context);
+    const mirrors = await getNyaaMirrors(context);
     const allResults: ProviderTorrentSource[] = [];
     const seenHashes = new Set<string>();
 
     for (const query of queries) {
-      try {
-        const url = `${mirror}/?page=rss&q=${encodeURIComponent(query)}&c=1_2&f=0`;
-        const res = await context.fetch(url, {
-          headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
-            Accept: "application/rss+xml, application/xml, text/xml",
-          },
-        });
-        if (!res.ok) continue;
+      for (const mirror of mirrors) {
+        try {
+          const url = `${mirror}/?page=rss&q=${encodeURIComponent(query)}&c=1_2&f=0`;
+          const res = await context.fetch(url, { headers: NYAA_HEADERS });
+          if (!res || !res.ok) continue;
 
-        const xml = await res.text();
-        const items = parseNyaaRss(xml);
-        for (const item of items) {
-          const key = item.infoHash || item.magnetUri || item.title;
-          if (!seenHashes.has(key)) {
-            seenHashes.add(key);
-            allResults.push(item);
+          const xml = await res.text();
+          const items = parseNyaaRss(xml);
+          if (items.length > 0) {
+            for (const item of items) {
+              const key = item.infoHash || item.magnetUri || item.title;
+              if (!seenHashes.has(key)) {
+                seenHashes.add(key);
+                allResults.push(item);
+              }
+            }
+            break;
           }
+        } catch (e: any) {
+          context.logger.warn(`Nyaa search error on ${mirror} for query '${query}': ${e?.message || e}`);
         }
-        if (allResults.length > 0) break;
-      } catch (e: any) {
-        context.logger.warn(`Nyaa search error for query '${query}': ${e?.message || e}`);
       }
+      if (allResults.length > 0) break;
     }
 
     return allResults;

@@ -5,7 +5,7 @@ import providerExport, {
   decryptAesCbc,
   extractKodikMetadata,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk/broker";
+import { ProviderContext } from "@zenith/sdk";
 import CryptoJS from "crypto-js";
 
 const provider = providerExport.definition;
@@ -278,7 +278,7 @@ describe("Kodik Provider (TypeScript)", () => {
 
     it("verifies stream extractor capability contracts with both 2-arg and 3/4-arg SDK signatures", async () => {
       // 2-arg direct signature
-      const canExtract2 = await provider.canExtractStream!(
+      const canExtract2 = await (provider.canExtractStream as any)!(
         "https://kodikplayer.com/seria/123",
         mockContext
       );
@@ -392,7 +392,7 @@ describe("Kodik Provider (TypeScript)", () => {
 
       const res = await provider.test!(mockContext);
       expect(res.success).toBe(false);
-      expect(res.error).toBeDefined();
+      expect((res as { error?: string }).error).toBeDefined();
     });
 
     it("handles IPC operations via __zenith_dispatch", async () => {
@@ -452,96 +452,12 @@ describe("Kodik Provider (TypeScript)", () => {
     });
   });
 
-  describe("Catalog Operations", () => {
-    it("searches catalog items via getSearch", async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          results: [
-            {
-              id: "12345",
-              title: "Horimiya",
-              title_orig: "Horimiya",
-              shikimori_id: "42897",
-              year: 2021,
-              material_data: {
-                poster_url: "https://shikimori.one/poster.jpg",
-                shikimori_rating: "8.2",
-                episodes_total: "13",
-              },
-            },
-          ],
-        }),
-      });
-
-      const res = await provider.getSearch!("Horimiya", 1, 20, mockContext);
-      expect(res.items).toHaveLength(1);
-      expect(res.items[0].title).toBe("Horimiya");
-      expect(res.items[0].mediaRef.id).toBe("shikimori:42897");
-      expect(res.items[0].year).toBe(2021);
-      expect(res.items[0].score).toBe(8.2);
-      expect(res.items[0].totalEpisodes).toBe(13);
-      expect(res.items[0].posterUrl).toBe("https://shikimori.one/poster.jpg");
-    });
-
-    it("gets anime details via getDetails", async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          results: [
-            {
-              title: "Horimiya",
-              title_orig: "Horimiya",
-              year: 2021,
-              material_data: {
-                title: "Horimiya",
-                description: "Story of Hori and Miyamura",
-                poster_url: "https://shikimori.one/poster.jpg",
-                shikimori_rating: "8.2",
-                episodes_total: "13",
-                genres: ["Романтика", "Комедия"],
-              },
-            },
-          ],
-        }),
-      });
-
-      const details = await provider.getDetails!(
-        { id: "shikimori:42897", title: "Horimiya", externalIds: { shikimori: "42897" } },
-        mockContext
-      );
-
-      expect(details.title).toBe("Horimiya");
-      expect(details.description).toBe("Story of Hori and Miyamura");
-      expect(details.score).toBe(8.2);
-      expect(details.year).toBe(2021);
-      expect(details.episodesCount).toBe(13);
-      expect(details.genres).toEqual(["Романтика", "Комедия"]);
-    });
-
-    it("supports scraping mode for search when providerMode is SCRAPING", async () => {
-      settings["providerMode"] = "SCRAPING";
-      const sampleHtml = `
-        <div class="serial-item">
-          <a href="/serial/42897/horimiya">
-            <img src="//kodik.info/poster.jpg" />
-            <div class="title">Хоримия (Scraped)</div>
-          </a>
-        </div>
-      `;
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: async () => sampleHtml,
-      });
-
-      const res = await provider.getSearch!("Horimiya", 1, 20, mockContext);
-      expect(res.items).toHaveLength(1);
-      expect(res.items[0].title).toBe("Хоримия (Scraped)");
-      expect(res.items[0].mediaRef.id).toBe("42897");
-      expect(res.items[0].posterUrl).toBe("https://kodik.info/poster.jpg");
+  describe("Non-Catalog Contract", () => {
+    it("does not expose CATALOG methods (media source & extractor only)", () => {
+      expect(provider.getSearch).toBeUndefined();
+      expect(provider.getDetails).toBeUndefined();
+      expect(provider.getHomeSections).toBeUndefined();
+      expect(provider.resolveStream).toBeDefined();
     });
   });
 });

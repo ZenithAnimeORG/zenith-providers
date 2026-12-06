@@ -146,7 +146,7 @@ describe("Anixart Import Provider (TypeScript)", () => {
       };
 
       const results = [];
-      for await (const b of importer.readBookmarks(mockSource, mockContext)) {
+      for await (const b of importer.readBookmarks(mockSource, mockContext) as AsyncIterable<any>) {
         results.push(b);
       }
 

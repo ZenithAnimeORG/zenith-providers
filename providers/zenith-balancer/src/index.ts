@@ -359,6 +359,15 @@ export default defineProvider({
     };
   },
 
+  async probeStatus() {
+    return {
+      status: "OK",
+      isOperational: true,
+      details: { mode: "offline-rules" },
+      latencyMs: 0,
+    };
+  },
+
   async resolveTranslations(rawNames) {
     const result: Record<string, BalancedTranslation> = {};
     for (const raw of rawNames) {

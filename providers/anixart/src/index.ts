@@ -1,11 +1,11 @@
 import { defineBookmarkImporter } from "@zenith/sdk/bookmark-importer";
 import { defineProvider } from "@zenith/sdk/provider";
-import {
+import type {
   ImportInstructionStep,
   ImportPreviewResult,
   RawImportEntry,
   UserMediaStatus,
-} from "@zenith/sdk/models";
+} from "@zenith/sdk";
 import { BookmarkSource, ImportContext } from "@zenith/sdk/bookmark-importer";
 import "@zenith/sdk/dispatcher";
 

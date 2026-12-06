@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import providerExport, { extractMalId, getBaseUrl } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk/broker";
+import { ProviderContext } from "@zenith/sdk";
 
 const provider = providerExport.definition;
 
@@ -228,7 +228,7 @@ describe("AniSkip Provider (TypeScript)", () => {
 
       const result = await provider.test!(mockContext);
       expect(result.success).toBe(false);
-      expect(result.error).toContain("Network down");
+      expect((result as { error?: string }).error).toContain("Network down");
     });
 
     it("reports test failure when API returns server error", async () => {
@@ -240,7 +240,7 @@ describe("AniSkip Provider (TypeScript)", () => {
 
       const result = await provider.test!(mockContext);
       expect(result.success).toBe(false);
-      expect(result.error).toContain("500");
+      expect((result as { error?: string }).error).toContain("500");
     });
 
     it("returns valid probe status info", async () => {

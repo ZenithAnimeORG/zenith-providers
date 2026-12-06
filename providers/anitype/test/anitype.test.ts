@@ -5,7 +5,7 @@ import providerExport, {
   parseOtherAnimeInfo,
   unescapeJsString,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk/broker";
+import { ProviderContext } from "@zenith/sdk";
 
 const provider = providerExport.definition;
 
@@ -130,7 +130,7 @@ describe("AniType Provider (TypeScript)", () => {
 
       const res = await provider.test!(mockContext);
       expect(res.success).toBe(false);
-      expect(res.error).toContain("Connection timeout");
+      expect((res as { error?: string }).error).toContain("Connection timeout");
     });
 
     it("probes status and reports active mirror", async () => {

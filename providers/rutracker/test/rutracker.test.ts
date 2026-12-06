@@ -7,7 +7,7 @@ import providerExport, {
   extractMagnetFromTopicHtml,
   getEffectiveMirror,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk/broker";
+import { ProviderContext } from "@zenith/sdk";
 
 const provider = providerExport.definition;
 
@@ -213,7 +213,7 @@ describe("RuTracker Torrent Provider (TypeScript)", () => {
 
       const res = await provider.test!(mockContext);
       expect(res.success).toBe(false);
-      expect(res.error).toContain("500");
+      expect((res as { error?: string }).error).toContain("500");
     });
 
     it("returns probe status with mirror URL", async () => {

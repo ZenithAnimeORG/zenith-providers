@@ -12,10 +12,7 @@ To add this repository to Zenith:
    ```
    https://zenithanimeorg.github.io/zenith-providers/index.json
    ```
-   Or open via deep link on your device:
-   ```
-   zenith://repo/add?url=https%3A%2F%2Fzenithanimeorg.github.io%2Fzenith-providers%2Findex.json
-   ```
+   Or [open via deep link on your device](zenith://repo/add?url=https%3A%2F%2Fzenithanimeorg.github.io%2Fzenith-providers%2Findex.json).
 
 ---
 

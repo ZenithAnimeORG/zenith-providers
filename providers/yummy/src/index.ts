@@ -232,6 +232,21 @@ async function fetchYummy(endpointPath: string, context: ProviderContext, init?:
   return response.json();
 }
 
+export function formatYummyPlayerName(rawPlayer: string, sampleUrl = ""): string {
+  const cleaned = rawPlayer.trim().replace(/^(?:плеер|player)\s+/i, "").trim();
+  const lowName = cleaned.toLowerCase();
+  const lowUrl = sampleUrl.toLowerCase();
+
+  if (lowName.includes("kodik") || lowUrl.includes("kodik")) return "Kodik (Yummy)";
+  if (lowName.includes("cvh") || lowUrl.includes("iframecvh") || lowUrl.includes("cdnvideohub")) return "CVH (Yummy)";
+  if (lowName.includes("aksor") || lowUrl.includes("aksor")) return "Aksor (Yummy)";
+  if (lowName.includes("alloha") || lowUrl.includes("alloha")) return "Alloha (Yummy)";
+  if (lowName.includes("sibnet") || lowUrl.includes("sibnet.ru")) return "Sibnet";
+  if (lowName === "вк" || lowName === "vk" || lowUrl.includes("vk.com") || lowUrl.includes("vkvideo")) return "VK (Yummy)";
+  if (cleaned && lowName !== "плеер" && lowName !== "player") return `${cleaned} (Yummy)`;
+  return "YummyAnime";
+}
+
 export default defineProvider({
   async test(context) {
     return runTest(async () => {
@@ -337,7 +352,7 @@ export default defineProvider({
     const videos = parseVideosPayload(videosRaw);
     if (videos.length === 0) return [];
 
-    const translationMap: Record<string, ProviderEpisode[]> = {};
+    const translationMap: Record<string, { player: string; dubbing: string; episodes: ProviderEpisode[] }> = {};
 
     for (const video of videos) {
       const embed = (video.iframe_url || video.url || "").trim();
@@ -353,7 +368,7 @@ export default defineProvider({
       }
       if (!dubbing) dubbing = "По умолчанию";
 
-      const player = (video.player || video.data?.player || "Плеер").trim();
+      const player = (video.player || video.data?.player || "").trim();
       const groupKey = `${player} (${dubbing})`;
 
       const embedUrl = embed.startsWith("//") ? `https:${embed}` : embed;
@@ -362,10 +377,10 @@ export default defineProvider({
       if (episodeNumber != null && epNum !== episodeNumber) continue;
 
       if (!translationMap[groupKey]) {
-        translationMap[groupKey] = [];
+        translationMap[groupKey] = { player, dubbing, episodes: [] };
       }
 
-      translationMap[groupKey].push({
+      translationMap[groupKey].episodes.push({
         number: epNum,
         url: embedUrl,
       });
@@ -373,9 +388,9 @@ export default defineProvider({
 
     const sources: ProviderVideoSource[] = [];
 
-    for (const [groupKey, epList] of Object.entries(translationMap)) {
-      const isKodik = groupKey.toLowerCase().includes("kodik");
-      const providerName = isKodik ? "Kodik (Yummy)" : groupKey.split(" ")[0] || "Плеер";
+    for (const [groupKey, entry] of Object.entries(translationMap)) {
+      const sortedEpisodes = entry.episodes.sort((a, b) => a.number - b.number);
+      const providerName = formatYummyPlayerName(entry.player, sortedEpisodes[0]?.url ?? "");
       const translationName = cleanTranslationName(groupKey);
       const tType = classifyTranslationType(groupKey);
 
@@ -383,7 +398,7 @@ export default defineProvider({
         name: providerName,
         translationName,
         translationType: tType,
-        episodes: epList.sort((a, b) => a.number - b.number),
+        episodes: sortedEpisodes,
       });
     }
 

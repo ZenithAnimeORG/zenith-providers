@@ -251,6 +251,64 @@ describe("YummyAnime Provider (TypeScript)", () => {
       expect(sibnet?.episodes[0].url).toBe("https://video.sibnet.ru/shell.php?videoid=999");
     });
 
+    it("strips Russian 'Плеер ' prefix and names CVH, Aksor, Alloha, and Kodik distinctly", async () => {
+      mockFetch.mockImplementation(async (url: string) => {
+        if (url.includes("/search")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              response: [{ anime_id: 10661, title: "Фрирен", remote_ids: { shikimori_id: 52991 } }],
+            }),
+          };
+        }
+        if (url.includes("/anime/10661/videos")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              response: [
+                {
+                  number: 1,
+                  data: { player: "Плеер CVH", dubbing: "AniLibria" },
+                  iframe_url: "//ru.yummyani.me/iframeCVH.html?anime_id=52991&episode=1",
+                },
+                {
+                  number: 1,
+                  data: { player: "Плеер Aksor", dubbing: "AniLibria" },
+                  iframe_url: "https://player.aksor.tv/video/abc123",
+                },
+                {
+                  number: 1,
+                  data: { player: "Плеер Alloha", dubbing: "2x2" },
+                  iframe_url: "//alloha.yani.tv/?token_movie=xyz&episode=1",
+                },
+                {
+                  number: 1,
+                  data: { player: "Плеер Kodik", dubbing: "2x2" },
+                  iframe_url: "//kodikplayer.com/season/1/abc/720p",
+                },
+              ],
+            }),
+          };
+        }
+        return { ok: false, status: 404 };
+      });
+
+      const sources = await provider.getSources!(
+        { id: "52991", title: "Sousou no Frieren" },
+        mockContext
+      );
+
+      expect(sources.map((s) => s.name)).toEqual([
+        "CVH (Yummy)",
+        "Aksor (Yummy)",
+        "Kodik (Yummy)",
+        "Alloha (Yummy)",
+      ]);
+      expect(sources.some((s) => s.name === "Плеер")).toBe(false);
+    });
+
     it("resolves Sibnet direct stream URL from player HTML", async () => {
       const sibnetPlayerHtml = `
         <html>

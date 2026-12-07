@@ -204,15 +204,23 @@ export default defineProvider({
     }
 
     const mirrors = await getNyaaMirrors(context);
+    const deadMirrors = new Set<string>();
     const allResults: ProviderTorrentSource[] = [];
     const seenHashes = new Set<string>();
 
     for (const query of queries) {
+      if (deadMirrors.size >= mirrors.length) break;
       for (const mirror of mirrors) {
+        if (deadMirrors.has(mirror)) continue;
         try {
           const url = `${mirror}/?page=rss&q=${encodeURIComponent(query)}&c=1_2&f=0`;
           const res = await context.fetch(url, { headers: NYAA_HEADERS });
-          if (!res || !res.ok) continue;
+          if (!res || !res.ok) {
+            if (!res || res.status === 403 || res.status >= 500) {
+              deadMirrors.add(mirror);
+            }
+            continue;
+          }
 
           const xml = await res.text();
           const items = parseNyaaRss(xml);
@@ -227,6 +235,7 @@ export default defineProvider({
             break;
           }
         } catch (e: any) {
+          deadMirrors.add(mirror);
           context.logger.warn(`Nyaa search error on ${mirror} for query '${query}': ${e?.message || e}`);
         }
       }

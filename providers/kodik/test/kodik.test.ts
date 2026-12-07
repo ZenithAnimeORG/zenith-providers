@@ -300,6 +300,27 @@ describe("Kodik Provider (TypeScript)", () => {
       expect(canExtractOther).toBe(false);
     });
 
+    it("does not overwrite urlParams.ref with HTML link href attribute in extractKodikMetadata", async () => {
+      const { extractKodikMetadata } = await import("../src/index.js");
+      const html = `
+        <html><head>
+          <link rel="icon" href="/assets/images/favicon.png">
+        </head><body><script>
+          var urlParams = '{"d":"kodikplayer.com","d_sign":"sig1","pd":"kodikplayer.com","pd_sign":"sig2","ref":"https://kodikplayer.com/","ref_sign":"sig3"}';
+          vInfo.type = 'seria';
+          vInfo.hash = 'abc123';
+          vInfo.id = '1211977';
+        </script></body></html>
+      `;
+      const meta = extractKodikMetadata(html);
+      expect(meta).not.toBeNull();
+      expect(meta!.id).toBe("1211977");
+      expect(meta!.type).toBe("seria");
+      expect(meta!.hash).toBe("abc123");
+      expect(meta!.paramsMap.ref).toBe("https://kodikplayer.com/");
+      expect(meta!.paramsMap.ref_sign).toBe("sig3");
+    });
+
     it("correctly preserves episode 0 in seasons without converting it to episode 1", async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,

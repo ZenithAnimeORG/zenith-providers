@@ -360,6 +360,135 @@ describe("YummyAnime Provider (TypeScript)", () => {
       expect(streams[0].url).toBe("https://stream.alloha.tv/hls/master.m3u8");
       expect(streams[0].isHls).toBe(true);
     });
+
+    it("uses video.data.dubbing even when video.author is an avatar-only object and matches raw numeric Shikimori ID", async () => {
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            response: [
+              { anime_id: 11312, title: "Фрирен: Магия", remote_ids: { shikimori_id: 56885 } },
+              { anime_id: 10661, title: "Провожающая в последний путь Фрирен", remote_ids: { shikimori_id: 52991 } },
+            ],
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            response: [
+              {
+                number: "1",
+                iframe_url: "//ru.yummyani.me/iframeCVH.html?dubbing_code=AniLibria&anime_id=52991&episode=1",
+                data: { player: "Плеер CVH", dubbing: "Озвучка AniLibria" },
+                author: { avatars: { small: "//static.yani.tv/img/no-photo.jpg" }, roles: [] },
+              },
+            ],
+          }),
+        });
+
+      const sources = await provider.getSources!(
+        { id: "52991", title: "Sousou no Frieren" },
+        mockContext
+      );
+
+      expect(mockFetch.mock.calls[1][0]).toContain("anime/10661/videos");
+      expect(sources).toHaveLength(1);
+      expect(sources[0].translationName).toBe("AniLibria");
+    });
+
+    it("normalizes kodikplayer.com embeds for sequential host StreamExtractor delegation", async () => {
+      const streams = await provider.resolveEpisode!(
+        { number: 1, url: "//kodikplayer.com/season/94795/abc/720p?episode=1" },
+        mockContext
+      );
+
+      expect(streams).toHaveLength(1);
+      expect(streams[0].url).toBe("https://kodikplayer.com/season/94795/abc/720p?episode=1");
+      expect(streams[0].isHls).toBe(false);
+      expect(streams[0].headers?.Referer).toBe("https://yani.tv/");
+    });
+
+    it("extracts direct MP4 qualities from CdnVideoHub (CVH) iframe URL", async () => {
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            isSerial: true,
+            items: [
+              { vkId: "11684544666326", voiceStudio: "AniLibria", episode: 1 },
+              { vkId: "9999999999", voiceStudio: "Other", episode: 2 },
+            ],
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            sources: {
+              mpegFullHdUrl: "https://vd.okcdn.ru/video1080.mp4",
+              mpegHighUrl: "https://vd.okcdn.ru/video720.mp4",
+            },
+          }),
+        });
+
+      const streams = await provider.resolveEpisode!(
+        { number: 1, url: "//ru.yummyani.me/iframeCVH.html?dubbing_code=AniLibria&anime_id=52991&episode=1" },
+        mockContext
+      );
+
+      expect(streams).toHaveLength(2);
+      expect(streams[0].quality).toBe("1080p");
+      expect(streams[0].url).toBe("https://vd.okcdn.ru/video1080.mp4");
+      expect(streams[1].quality).toBe("720p");
+    });
+
+    it("extracts qualities from Aksor API and encodes literal spaces in stream URLs", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          qualities: {
+            q1080: "https://old.tut-video.net/static13/video/a10661/JAM CLUB/01/1080.mpd",
+            q720: null,
+          },
+        }),
+      });
+
+      const streams = await provider.resolveEpisode!(
+        { number: 1, url: "https://player.aksor.tv/video/36c45284528fe5b4f30a39d9f008d1b8" },
+        mockContext
+      );
+
+      expect(streams).toHaveLength(1);
+      expect(streams[0].quality).toBe("1080p");
+      expect(streams[0].url).toBe("https://old.tut-video.net/static13/video/a10661/JAM%20CLUB/01/1080.mpd");
+      expect(streams[0].headers?.Origin).toBe("https://player.aksor.tv");
+    });
+
+    it("uses valid YummyAnime sort=top for getPopular and feed for getLatest", async () => {
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({ response: [{ anime_id: 1, title: "Popular One" }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({ response: { new: [{ anime_id: 2, title: "Latest One" }] } }),
+        });
+
+      const popular = await provider.getPopular!(1, 10, mockContext);
+      const latest = await provider.getLatest!(1, 10, mockContext);
+
+      expect(mockFetch.mock.calls[0][0]).toContain("anime?sort=top&page=1&limit=10");
+      expect(mockFetch.mock.calls[1][0]).toContain("feed");
+      expect(popular[0].title).toBe("Popular One");
+      expect(latest[0].title).toBe("Latest One");
+    });
   });
 
   describe("Poster Source Operations", () => {

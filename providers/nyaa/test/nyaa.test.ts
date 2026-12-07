@@ -197,6 +197,19 @@ describe("Nyaa Torrent Provider (TypeScript)", () => {
       expect(results).toHaveLength(1);
       expect(mockFetch).toHaveBeenCalledTimes(2);
     });
+
+    it("stops retrying mirrors that return 403/5xx across multiple query variants", async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 403 });
+
+      const results = await provider.searchTorrents!(
+        { id: "1", title: "Frieren", alternateTitles: ["Sousou no Frieren", "Фрирен"] },
+        mockContext
+      );
+
+      expect(results).toEqual([]);
+      // Only 2 mirrors probed once each, not 3 queries * 2 mirrors = 6
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe("getTorrentSources", () => {

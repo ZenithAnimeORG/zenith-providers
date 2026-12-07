@@ -1,12 +1,13 @@
-name: Build & Deploy Providers Catalog
+name: Build, Release & Deploy Providers Catalog
 
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -15,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  build-and-release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +35,7 @@ jobs:
           npm run typecheck
           npm test
 
-      - name: Assemble Packages, Verify & Generate Catalog
+      - name: Build, Package & Verify .zpk Providers
         env:
           KODIK_TOKEN: ${{ secrets.KODIK_TOKEN }}
           KODIK_FALLBACK_TOKENS: ${{ secrets.KODIK_FALLBACK_TOKENS }}
@@ -46,22 +47,50 @@ jobs:
         run: |
           npm run package
           npm run verify
-          npm run index
+
+      - name: Resolve Release Tag
+        id: release_tag
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=latest" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish .zpk Packages to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_tag.outputs.tag }}
+          name: "Zenith Providers (${{ steps.release_tag.outputs.tag }})"
+          files: build/distributions/*.zpk
+          make_latest: true
+
+      - name: Generate Lightweight Catalog Index for GitHub Pages
+        run: |
+          npx zenith-sdk index \
+            --repo-dir build/distributions \
+            --output build/distributions/index.json \
+            --base-url "https://zenithanimeorg.github.io/zenith-providers" \
+            --artifact-base-url "https://github.com/${{ github.repository }}/releases/download/${{ steps.release_tag.outputs.tag }}"
+          mkdir -p build/pages
+          cp build/distributions/index.json build/pages/index.json
+          cp build/distributions/icon.png build/pages/icon.png
+          cp -r build/distributions/icons build/pages/icons
 
       - name: Setup Pages
         uses: actions/configure-pages@v4
 
-      - name: Upload Pages Artifact
+      - name: Upload Pages Artifact (index.json + icons only)
         uses: actions/upload-pages-artifact@v3
         with:
-          path: 'build/distributions'
+          path: 'build/pages'
 
   deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: build
+    needs: build-and-release
     steps:
       - name: Deploy to GitHub Pages
         id: deployment

@@ -198,7 +198,10 @@ export default defineProvider({
             Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
           },
         });
-        if (!res.ok) continue;
+        if (!res || !res.ok) {
+          if (!res || res.status === 403 || res.status >= 500) break;
+          continue;
+        }
 
         const html = await res.text();
         const items = parseRutorHtml(html);
@@ -212,6 +215,7 @@ export default defineProvider({
         if (allResults.length > 0) break;
       } catch (e: any) {
         context.logger.warn(`RuTor search error for query '${query}': ${e?.message || e}`);
+        break;
       }
     }
 

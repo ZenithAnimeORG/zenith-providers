@@ -1,5 +1,11 @@
 import { defineProvider } from "@zenith/sdk/provider";
 import { loadHtml } from "@zenith/sdk/dom";
+import {
+  extractAksorStreams,
+  extractCvhStreams,
+  extractKodikStreams,
+  extractSibnetStreams,
+} from "./extractors.js";
 import type {
   CatalogMediaDetails,
   CatalogMediaItem,
@@ -170,11 +176,18 @@ function mapYummyItem(r: any): CatalogMediaItem {
 
 function pickBestYummyMatch(results: any[], mediaRef: MediaRef, shikimoriId: number | null): any | null {
   if (results.length === 0) return null;
-  if (shikimoriId != null) {
+  const candidateShikiId =
+    shikimoriId ??
+    (/^\d+$/.test(String(mediaRef.id || "")) && !mediaRef.externalIds?.anilist
+      ? Number.parseInt(String(mediaRef.id), 10)
+      : null);
+
+  if (candidateShikiId != null && !Number.isNaN(candidateShikiId)) {
     const byShiki = results.find(
       (r: any) =>
-        Number(r.remote_ids?.shikimori_id) === shikimoriId ||
-        Number(r.remote_ids?.shikimori) === shikimoriId,
+        Number(r.remote_ids?.shikimori_id) === candidateShikiId ||
+        Number(r.remote_ids?.shikimori) === candidateShikiId ||
+        Number(r.remote_ids?.myanimelist_id) === candidateShikiId,
     );
     if (byShiki) return byShiki;
   }
@@ -274,10 +287,10 @@ export default defineProvider({
             type: "select",
             id: "sort",
             name: en ? "Sort" : "Сортировка",
-            options: ["popular", "rating", "updates", "year"],
+            options: ["top", "rating", "views", "year"],
             optionLabels: en
-              ? { popular: "Popular", rating: "By rating", updates: "Recently updated", year: "By year" }
-              : { popular: "Популярное", rating: "По рейтингу", updates: "По обновлениям", year: "По году" },
+              ? { top: "Popular", rating: "By rating", views: "Most viewed", year: "By year" }
+              : { top: "Популярное", rating: "По рейтингу", views: "По просмотрам", year: "По году" },
             defaultIndex: 0,
           },
         ],
@@ -330,14 +343,15 @@ export default defineProvider({
       const embed = (video.iframe_url || video.url || "").trim();
       if (!embed) continue;
 
-      let dubbing = "По умолчанию";
-      if (typeof video.author === "string" && video.author.trim()) {
+      let dubbing = "";
+      if (typeof video.data?.dubbing === "string" && video.data.dubbing.trim()) {
+        dubbing = video.data.dubbing.trim();
+      } else if (typeof video.author === "string" && video.author.trim()) {
         dubbing = video.author.trim();
       } else if (typeof video.author === "object" && video.author) {
-        dubbing = video.author.name || video.author.title || dubbing;
-      } else if (video.data?.dubbing) {
-        dubbing = String(video.data.dubbing).trim();
+        dubbing = (video.author.name || video.author.title || "").trim();
       }
+      if (!dubbing) dubbing = "По умолчанию";
 
       const player = (video.player || video.data?.player || "Плеер").trim();
       const groupKey = `${player} (${dubbing})`;
@@ -373,64 +387,64 @@ export default defineProvider({
       });
     }
 
+    // Prioritize directly playable/extractable players: CVH (1080p MP4), Aksor (1080p DASH), Kodik (720p HLS), Sibnet
+    const playerPriority = (src: ProviderVideoSource): number => {
+      const sampleUrl = src.episodes[0]?.url?.toLowerCase() ?? "";
+      const nameLow = src.name.toLowerCase();
+      if (sampleUrl.includes("iframecvh") || sampleUrl.includes("cdnvideohub")) return 0;
+      if (sampleUrl.includes("aksor")) return 1;
+      if (nameLow.includes("kodik") || sampleUrl.includes("kodik")) return 2;
+      if (nameLow.includes("sibnet") || sampleUrl.includes("sibnet.ru")) return 3;
+      return 4;
+    };
+    sources.sort((a, b) => playerPriority(a) - playerPriority(b));
+
     return sources;
   },
 
   async resolveEpisode(episode, context): Promise<ProviderMediaStream[]> {
-    const url = episode.url;
+    const rawUrl = episode.url || "";
+    const fullUrl = rawUrl.startsWith("//") ? `https:${rawUrl}` : rawUrl;
+    const lowerUrl = fullUrl.toLowerCase();
 
-    if (url.includes("video.sibnet.ru") || url.includes("sibnet.ru")) {
-      try {
-        const fullUrl = url.startsWith("//") ? `https:${url}` : url;
-        const res = await context.fetch(fullUrl, {
-          headers: {
-            "User-Agent": USER_AGENT,
-            Referer: "https://video.sibnet.ru/",
-          },
-        });
-
-        if (res.ok) {
-          const html = await res.text();
-          const match =
-            /src:\s*['"]((?:https?:\/\/[^'"]+)?\/v\/[^'"]+)['"]/.exec(html) ||
-            /['"](\/v\/[^'"]+\.mp4)['"]/.exec(html);
-          if (match?.[1]) {
-            const directPath = match[1];
-            const directUrl = directPath.startsWith("http")
-              ? directPath
-              : `https://video.sibnet.ru${directPath}`;
-            return [
-              {
-                url: directUrl,
-                quality: "Auto",
-                isHls: directUrl.includes(".m3u8"),
-                headers: { Referer: "https://video.sibnet.ru/" },
-              },
-            ];
-          }
-        }
-      } catch {
-        // Fall back to player URL
-      }
+    if (lowerUrl.includes("iframecvh.html") || lowerUrl.includes("cdnvideohub.com")) {
+      const streams = await extractCvhStreams(fullUrl, episode.number, USER_AGENT, context);
+      if (streams.length > 0) return streams;
     }
 
-    if (url.includes("kodik.info") || url.includes("kodik.biz")) {
-      const directUrl = url.startsWith("//") ? `https:${url}` : url;
+    if (lowerUrl.includes("aksor.tv") || lowerUrl.includes("aksor.net")) {
+      const streams = await extractAksorStreams(fullUrl, USER_AGENT, context);
+      if (streams.length > 0) return streams;
+    }
+
+    if (lowerUrl.includes("video.sibnet.ru") || lowerUrl.includes("sibnet.ru")) {
+      const streams = await extractSibnetStreams(fullUrl, USER_AGENT, context);
+      if (streams.length > 0) return streams;
+    }
+
+    if (
+      lowerUrl.includes("kodik.info") ||
+      lowerUrl.includes("kodik.biz") ||
+      lowerUrl.includes("kodik.cc") ||
+      lowerUrl.includes("kodikplayer.com")
+    ) {
+      const kodikStreams = await extractKodikStreams(fullUrl, USER_AGENT, context);
+      if (kodikStreams.length > 0) return kodikStreams;
       return [
         {
-          url: directUrl,
+          url: fullUrl,
           quality: "Auto",
-          isHls: directUrl.includes(".m3u8"),
-          headers: { Referer: "https://kodik.info/" },
+          isHls: fullUrl.includes(".m3u8"),
+          headers: { Referer: "https://yani.tv/" },
         },
       ];
     }
 
     return [
       {
-        url,
+        url: fullUrl,
         quality: "Auto",
-        isHls: url.includes(".m3u8"),
+        isHls: fullUrl.includes(".m3u8"),
       },
     ];
   },
@@ -441,7 +455,8 @@ export default defineProvider({
     const safeSize = Math.max(1, Math.min(50, Math.floor(Number(pageSize) || 20)));
 
     if (!cleanQuery) {
-      const sort = typeof filters?.sort === "string" ? filters.sort : "popular";
+      const rawSort = typeof filters?.sort === "string" ? filters.sort : "top";
+      const sort = rawSort === "popular" ? "top" : rawSort === "updates" ? "id" : rawSort;
       try {
         const res = await fetchYummy(`anime?sort=${encodeURIComponent(sort)}&page=${safePage}&limit=${safeSize}`, context);
         const items = parseSearchResults(res).map(mapYummyItem);
@@ -595,7 +610,7 @@ export default defineProvider({
 
   async getPopular(page, pageSize, context) {
     try {
-      const res = await fetchYummy(`anime?sort=popular&page=${page}&limit=${pageSize}`, context);
+      const res = await fetchYummy(`anime?sort=top&page=${page}&limit=${pageSize}`, context);
       return parseSearchResults(res).map(mapYummyItem);
     } catch {
       return [];
@@ -604,7 +619,14 @@ export default defineProvider({
 
   async getLatest(page, pageSize, context) {
     try {
-      const res = await fetchYummy(`anime?sort=updates&page=${page}&limit=${pageSize}`, context);
+      if (page === 1) {
+        const feedRes = await fetchYummy("feed", context);
+        const feedNew = feedRes?.response?.new;
+        if (Array.isArray(feedNew) && feedNew.length > 0) {
+          return feedNew.slice(0, pageSize).map(mapYummyItem);
+        }
+      }
+      const res = await fetchYummy(`anime?sort=id&page=${page}&limit=${pageSize}`, context);
       return parseSearchResults(res).map(mapYummyItem);
     } catch {
       return [];

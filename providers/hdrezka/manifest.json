@@ -32,6 +32,8 @@
     "*.stream.voidboost.cc",
     "hdrezka.la",
     "*.hdrezka.la",
+    "hdrezka.sb",
+    "*.hdrezka.sb",
     "hdrezka-home.tv",
     "*.hdrezka-home.tv"
   ],

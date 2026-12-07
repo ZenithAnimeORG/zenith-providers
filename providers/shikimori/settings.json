@@ -4,12 +4,12 @@
     "label": "Основной домен",
     "type": "SELECT",
     "description": "Зеркало сайта Shikimori для обхода блокировок",
+    "defaultValue": "https://shikimori.io",
     "options": [
       "https://shikimori.io",
       "https://shikimori.one",
       "https://shikimori.me"
     ],
-    "defaultValue": "https://shikimori.io",
     "required": true
   },
   {

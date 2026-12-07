@@ -174,6 +174,22 @@ describe("RuTor Torrent Provider (TypeScript)", () => {
         expect.anything()
       );
     });
+
+    it("fails fast instead of retrying all query variants when mirror returns 5xx", async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 500 });
+
+      const results = await provider.searchTorrents!(
+        {
+          id: "52991",
+          title: "Sousou no Frieren",
+          alternateTitles: ["Провожающая в последний путь Фрирен", "Frieren: Beyond Journey's End"],
+        },
+        mockContext
+      );
+
+      expect(results).toEqual([]);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("test and probeStatus", () => {

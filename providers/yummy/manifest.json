@@ -42,8 +42,20 @@
     "*.sibnet.ru",
     "aksor.net",
     "*.aksor.net",
+    "player.aksor.tv",
+    "*.aksor.tv",
     "cvh.ru",
-    "*.cvh.ru"
+    "*.cvh.ru",
+    "plapi.cdnvideohub.com",
+    "*.cdnvideohub.com",
+    "kodik.info",
+    "*.kodik.info",
+    "kodik.biz",
+    "*.kodik.biz",
+    "kodik.cc",
+    "*.kodik.cc",
+    "kodikplayer.com",
+    "*.kodikplayer.com"
   ],
   "entry": {
     "js": "index.js"

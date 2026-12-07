@@ -1,5 +1,4 @@
 import { defineProvider } from "@zenith/sdk/provider";
-import { loadHtml } from "@zenith/sdk/dom";
 import type {
   MediaRef,
   ProviderContext,
@@ -35,6 +34,8 @@ const FALLBACK_TOKENS: string[] = (
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
+const kodikEndpointCache = new Map<string, string>();
+
 export function decodeKodik(input: string): string {
   try {
     let str = input.trim();
@@ -57,7 +58,7 @@ export function decodeKodik(input: string): string {
         shifted += str.charAt(i);
       }
     }
-    let decoded = globalThis.atob(shifted);
+    let decoded = globalThis.atob(shifted).replace(/\0+$/g, "").trim();
     if (decoded.startsWith("//")) {
       decoded = "https:" + decoded;
     }
@@ -164,10 +165,11 @@ export function extractKodikMetadata(html: string): KodikMetadata | null {
     }
   }
 
-  // 4. Domain & sign variables
+  // 4. Domain & sign variables (only fill missing keys, with strict word boundary so href="..." never matches ref=...)
   const varNames = ["domain", "d_sign", "pd", "pd_sign", "ref", "ref_sign"];
   for (const vName of varNames) {
-    const m = html.match(new RegExp(`(?:(?:var|let|const)\\s+)?${vName}\\s*=\\s*['"]([^'"]+)['"]`));
+    if (vName in paramsMap) continue;
+    const m = html.match(new RegExp(`(?:(?:var|let|const)\\s+|\\b)${vName}\\s*=\\s*['"]([^'"]+)['"]`));
     if (m) {
       paramsMap[vName] = m[1];
     }
@@ -427,8 +429,49 @@ export default defineProvider({
     const cookieHeader = getRes.headers?.get("set-cookie") || "";
     const cookie = cookieHeader ? cookieHeader.split(";")[0] : "";
 
-    // 3. Post to video endpoints
-    const endpoints = ["ftor", "gvi", "kor", "video-links", "get_video", "links"];
+    // 3. Dynamically discover endpoint from app.player_single*.js (cached per script URL), with fallbacks
+    const discoveredEndpoints: string[] = [];
+    const playerScriptMatch = html.match(/src=["']((?:\/\/[^"']+)?\/assets\/js\/app\.player_single[^"']+)["']/);
+    if (playerScriptMatch?.[1]) {
+      const rawSrc = playerScriptMatch[1];
+      const scriptUrl = rawSrc.startsWith("//")
+        ? `https:${rawSrc}`
+        : rawSrc.startsWith("/")
+          ? `https://${domain}${rawSrc}`
+          : rawSrc;
+      let cachedPath = kodikEndpointCache.get(scriptUrl);
+      if (!cachedPath) {
+        try {
+          const jsRes = await context.fetch(scriptUrl, {
+            headers: { "User-Agent": USER_AGENT, Referer: iframeUrl },
+          });
+          if (jsRes.ok) {
+            const jsText = await jsRes.text();
+            for (const m of jsText.matchAll(/atob\(["']([A-Za-z0-9+/=]+)["']\)/g)) {
+              try {
+                const dec = globalThis.atob(m[1]);
+                if (dec.startsWith("/") && !dec.startsWith("//") && dec.length <= 12) {
+                  cachedPath = dec.replace(/^\/+/, "");
+                  kodikEndpointCache.set(scriptUrl, cachedPath);
+                  break;
+                }
+              } catch {
+                // ignore non-endpoint base64 strings
+              }
+            }
+          }
+        } catch {
+          // fall back to static endpoint list
+        }
+      }
+      if (cachedPath) {
+        discoveredEndpoints.push(cachedPath);
+      }
+    }
+
+    const endpoints = Array.from(
+      new Set([...discoveredEndpoints, "ftor", "gvi", "kor", "video-links", "get_video", "links"]),
+    );
     let videoData: any = null;
 
     const formParts = [
@@ -438,11 +481,20 @@ export default defineProvider({
     ];
     for (const [k, v] of Object.entries(metadata.paramsMap)) {
       if (k !== "id" && k !== "type" && k !== "hash") {
-        formParts.push(`${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
+        let normalizedVal = v;
+        if (k === "ref" && v.includes("%")) {
+          try {
+            normalizedVal = decodeURIComponent(v);
+          } catch {
+            normalizedVal = v;
+          }
+        }
+        formParts.push(`${encodeURIComponent(k)}=${encodeURIComponent(normalizedVal)}`);
       }
     }
     if (!metadata.paramsMap.bad_user) formParts.push("bad_user=false");
     if (!metadata.paramsMap.cdn_is_working) formParts.push("cdn_is_working=true");
+    formParts.push("info=%7B%7D");
     const formBody = formParts.join("&");
 
     for (const endpoint of endpoints) {

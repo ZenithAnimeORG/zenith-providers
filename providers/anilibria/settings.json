@@ -1,15 +1,19 @@
-{
-  "items": [
-    {
-      "key": "base_url",
-      "title": "Базовый адрес AniLibria",
-      "description": "API endpoint для получения данных",
-      "type": "CHOICE",
-      "defaultValue": "https://anilibria.top/api/v1/",
-      "options": [
-        { "value": "https://anilibria.top/api/v1/", "label": "anilibria.top (Основной)" },
-        { "value": "https://api.anilibria.tv/v3/", "label": "api.anilibria.tv (v3)" }
-      ]
-    }
-  ]
-}
+[
+  {
+    "key": "base_url",
+    "label": "Базовый адрес AniLibria",
+    "type": "SELECT",
+    "description": "API endpoint для получения данных",
+    "defaultValue": "https://anilibria.top/api/v1/",
+    "options": [
+      {
+        "value": "https://anilibria.top/api/v1/",
+        "label": "anilibria.top (Основной)"
+      },
+      {
+        "value": "https://api.anilibria.tv/v3/",
+        "label": "api.anilibria.tv (v3)"
+      }
+    ]
+  }
+]

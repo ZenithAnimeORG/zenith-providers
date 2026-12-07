@@ -590,26 +590,35 @@ export default defineProvider({
 
   async getPoster(mediaRef, context) {
     const { anilistId, malId } = extractTargetInfo(mediaRef);
-    let whereClause = "";
+    const clauses: string[] = [];
     if (anilistId) {
-      whereClause = `id: ${anilistId}`;
-    } else if (malId) {
-      whereClause = `idMal: ${malId}`;
-    } else if (mediaRef.title?.trim()) {
-      whereClause = `search: "${sanitizeGraphQLString(mediaRef.title.trim())}"`;
-    } else {
-      return null;
+      clauses.push(`id: ${anilistId}`);
+      if (!malId) {
+        // Zenith often passes raw numeric Shikimori/MAL IDs in mediaRef.id; try idMal if id misses.
+        clauses.push(`idMal: ${anilistId}`);
+      }
     }
+    if (malId) {
+      clauses.push(`idMal: ${malId}`);
+    }
+    if (mediaRef.title?.trim()) {
+      clauses.push(`search: "${sanitizeGraphQLString(mediaRef.title.trim())}"`);
+    }
+    if (clauses.length === 0) return null;
 
-    try {
-      const res = await executeGraphQL(
-        `query { Media(${whereClause}, type: ANIME) { coverImage { extraLarge large medium } } }`,
-        context,
-      );
-      const cover = res.data?.Media?.coverImage;
-      return cover?.extraLarge || cover?.large || cover?.medium || null;
-    } catch {
-      return null;
+    for (const whereClause of clauses) {
+      try {
+        const res = await executeGraphQL(
+          `query { Media(${whereClause}, type: ANIME) { coverImage { extraLarge large medium } } }`,
+          context,
+        );
+        const cover = res.data?.Media?.coverImage;
+        const url = cover?.extraLarge || cover?.large || cover?.medium || null;
+        if (url) return url;
+      } catch {
+        // Try next selector (e.g. idMal or title search)
+      }
     }
+    return null;
   },
 });

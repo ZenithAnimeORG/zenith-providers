@@ -1,26 +1,23 @@
-{
-  "items": [
-    {
-      "type": "INFO",
-      "key": "client_id_recommendation",
-      "title": "Рекомендуем создать свой Client ID",
-      "description": "Встроенный Client ID является общим. Персональный идентификатор гарантирует стабильную загрузку таймкодов.",
-      "steps": [
-        "Войдите в свой аккаунт на anime-skip.com",
-        "Откройте раздел API Clients (доступен только после входа в аккаунт)",
-        "Создайте API-клиент и скопируйте его Client ID",
-        "Выберите режим «Официальный API (свои ключи)» и вставьте Client ID ниже"
-      ],
-      "url": "https://anime-skip.com/account/api-clients",
-      "buttonLabel": "Открыть API Clients"
-    },
-    {
-      "type": "text",
-      "key": "client_id",
-      "title": "Client ID",
-      "description": "AnimeSkip Client ID",
-      "defaultValue": "",
-      "isSecret": false
-    }
-  ]
-}
+[
+  {
+    "key": "client_id_recommendation",
+    "label": "Рекомендуем создать свой Client ID",
+    "type": "INFO",
+    "description": "Встроенный Client ID является общим. Персональный идентификатор гарантирует стабильную загрузку таймкодов.",
+    "steps": [
+      "Войдите в свой аккаунт на anime-skip.com",
+      "Откройте раздел API Clients (доступен только после входа в аккаунт)",
+      "Создайте API-клиент и скопируйте его Client ID",
+      "Выберите режим «Официальный API (свои ключи)» и вставьте Client ID ниже"
+    ],
+    "url": "https://anime-skip.com/account/api-clients",
+    "buttonLabel": "Открыть API Clients"
+  },
+  {
+    "key": "client_id",
+    "label": "Client ID",
+    "type": "TEXT",
+    "description": "AnimeSkip Client ID",
+    "defaultValue": ""
+  }
+]

@@ -357,6 +357,9 @@ export default defineProvider({
     for (const video of videos) {
       const embed = (video.iframe_url || video.url || "").trim();
       if (!embed) continue;
+      const lowerEmbed = embed.toLowerCase();
+      // Skip protected iframe-only players without an extractor (e.g. Alloha) so they don't fail playback.
+      if (lowerEmbed.includes("alloha.")) continue;
 
       let dubbing = "";
       if (typeof video.data?.dubbing === "string" && video.data.dubbing.trim()) {

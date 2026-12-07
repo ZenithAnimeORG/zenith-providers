@@ -304,9 +304,8 @@ describe("YummyAnime Provider (TypeScript)", () => {
         "CVH (Yummy)",
         "Aksor (Yummy)",
         "Kodik (Yummy)",
-        "Alloha (Yummy)",
       ]);
-      expect(sources.some((s) => s.name === "Плеер")).toBe(false);
+      expect(sources.some((s) => s.name === "Плеер" || s.name.includes("Alloha"))).toBe(false);
     });
 
     it("resolves Sibnet direct stream URL from player HTML", async () => {

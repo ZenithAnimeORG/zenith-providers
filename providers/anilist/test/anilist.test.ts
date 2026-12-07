@@ -567,4 +567,39 @@ describe("AniList Provider (TypeScript)", () => {
       expect(poster).toBe("https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-m5bTJJnTg4Er.png");
     });
   });
+
+  describe("getContentPolicy & adult filtering", () => {
+    it("declares only adult toggle support without granular age ratings", async () => {
+      const policy = await provider.getContentPolicy!(mockContext);
+      expect(policy.supportsAgeRating).toBe(false);
+      expect(policy.supportsAdultToggle).toBe(true);
+      expect(policy.unsupportedReason).toBeTruthy();
+    });
+
+    it("adds isAdult: false when allowAdult is false and omits it when true", async () => {
+      mockFetch.mockImplementationOnce(async (_url: string, init: any) => {
+        const body = JSON.parse(init.body);
+        expect(body.query).toContain("isAdult: false");
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { Page: { pageInfo: { hasNextPage: false }, media: [] } } }),
+        };
+      });
+
+      await provider.getSearch!("", 1, 20, mockContext, { allowAdult: false });
+
+      mockFetch.mockImplementationOnce(async (_url: string, init: any) => {
+        const body = JSON.parse(init.body);
+        expect(body.query).not.toContain("isAdult: false");
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { Page: { pageInfo: { hasNextPage: false }, media: [] } } }),
+        };
+      });
+
+      await provider.getSearch!("", 1, 20, mockContext, { allowAdult: true });
+    });
+  });
 });

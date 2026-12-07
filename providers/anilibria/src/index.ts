@@ -379,16 +379,32 @@ export default defineProvider({
     });
   },
 
-  async getFilters(): Promise<FilterGroup[]> {
+  async getContentPolicy(context) {
+    const en = context?.locale?.toLowerCase().startsWith("en") === true;
+    return {
+      supportsAgeRating: false,
+      ratingTiers: [],
+      supportsAdultToggle: false,
+      unsupportedReason: en
+        ? "AniLibria API does not support age-rating or 18+ catalog filtering."
+        : "API AniLibria не поддерживает фильтрацию по возрастному рейтингу или 18+.",
+    };
+  },
+
+  async getFilters(context): Promise<FilterGroup[]> {
+    const en = context?.locale?.toLowerCase().startsWith("en") === true;
     return [
       {
-        name: "Каталог",
+        name: en ? "Catalog" : "Каталог",
         filters: [
           {
             type: "select",
             id: "sort",
-            name: "Сортировка",
+            name: en ? "Sort" : "Сортировка",
             options: ["fresh_at_desc", "rating_desc", "year_desc"],
+            optionLabels: en
+              ? { fresh_at_desc: "Recently updated", rating_desc: "By rating", year_desc: "By year" }
+              : { fresh_at_desc: "Недавно обновлённые", rating_desc: "По рейтингу", year_desc: "По году" },
             defaultIndex: 0,
           },
         ],

@@ -262,6 +262,17 @@ const ORDER_OPTIONS = ["popularity", "ranked", "aired_on", "episodes", "name"] a
 const STATUS_OPTIONS = ["all", "ongoing", "released", "anons"] as const;
 const KIND_OPTIONS = ["all", "tv", "movie", "ova", "ona", "special"] as const;
 
+const SHIKIMORI_RATING_TIERS: Record<string, { safe: string; withRx: string }> = {
+  g: { safe: "g,pg", withRx: "g,pg" },
+  pg_13: { safe: "g,pg,pg_13", withRx: "g,pg,pg_13" },
+  r: { safe: "g,pg,pg_13,r", withRx: "g,pg,pg_13,r" },
+  r_plus: { safe: "g,pg,pg_13,r,r_plus", withRx: "g,pg,pg_13,r,r_plus,rx" },
+};
+
+function isEnglishLocale(context?: ProviderContext): boolean {
+  return context?.locale?.toLowerCase().startsWith("en") === true;
+}
+
 export default defineProvider({
   async test(context) {
     return runTest(async () => {
@@ -292,31 +303,82 @@ export default defineProvider({
     throw new Error(`Unsupported action: ${actionId}`);
   },
 
-  async getFilters(): Promise<FilterGroup[]> {
+  async getContentPolicy(context) {
+    const mode = await getProviderMode(context);
+    const en = isEnglishLocale(context);
+    if (mode === "SCRAPING") {
+      return {
+        supportsAgeRating: false,
+        ratingTiers: [],
+        supportsAdultToggle: false,
+        unsupportedReason: en
+          ? "Age rating and 18+ filters are unavailable in Shikimori Scraping mode. Switch to API mode in provider settings."
+          : "Фильтр возрастного рейтинга и 18+ недоступен в режиме скрапинга Shikimori. Переключите режим на API в настройках провайдера.",
+      };
+    }
+    return {
+      supportsAgeRating: true,
+      ratingTiers: [
+        { id: "g", label: en ? "G (All ages)" : "G (0+)", allowsAdultToggle: false },
+        { id: "pg_13", label: "PG-13 (13+)", allowsAdultToggle: false },
+        { id: "r", label: "R-17 (17+)", allowsAdultToggle: false },
+        { id: "r_plus", label: "R+ (18+)", allowsAdultToggle: true },
+      ],
+      supportsAdultToggle: true,
+    };
+  },
+
+  async getFilters(context): Promise<FilterGroup[]> {
+    const mode = await getProviderMode(context);
+    const en = isEnglishLocale(context);
+    const scrapingUnavailable = mode === "SCRAPING";
+    const unavailableReason = scrapingUnavailable
+      ? en
+        ? "Catalog filters are unavailable in Shikimori Scraping mode. Switch to API mode."
+        : "Фильтры каталога недоступны в режиме скрапинга Shikimori. Переключите режим на API."
+      : undefined;
+
     return [
       {
-        name: "Каталог",
+        name: en ? "Catalog" : "Каталог",
+        isAvailable: !scrapingUnavailable,
+        unavailableReason,
         filters: [
           {
             type: "select",
             id: "order",
-            name: "Сортировка",
+            name: en ? "Sort" : "Сортировка",
             options: [...ORDER_OPTIONS],
+            optionLabels: en
+              ? { popularity: "Popularity", ranked: "Score", aired_on: "Release date", episodes: "Episodes", name: "Title" }
+              : { popularity: "Популярность", ranked: "Рейтинг", aired_on: "Дата выхода", episodes: "Эпизоды", name: "Название" },
             defaultIndex: 0,
+            isAvailable: !scrapingUnavailable,
+            unavailableReason,
           },
           {
             type: "select",
             id: "status",
-            name: "Статус",
+            name: en ? "Status" : "Статус",
             options: [...STATUS_OPTIONS],
+            optionLabels: en
+              ? { all: "All", ongoing: "Ongoing", released: "Released", anons: "Announced" }
+              : { all: "Все", ongoing: "Онгоинг", released: "Вышел", anons: "Анонс" },
             defaultIndex: 0,
+            isAvailable: !scrapingUnavailable,
+            unavailableReason,
           },
           {
             type: "select",
             id: "kind",
-            name: "Тип",
+            name: en ? "Format" : "Тип",
             options: [...KIND_OPTIONS],
+            optionLabels: en
+              ? { all: "All", tv: "TV Series", movie: "Movie", ova: "OVA", ona: "ONA", special: "Special" }
+              : { all: "Все", tv: "TV Сериал", movie: "Фильм", ova: "OVA", ona: "ONA", special: "Спешл" },
             defaultIndex: 0,
+            isAvailable: !scrapingUnavailable,
+            unavailableReason,
           },
         ],
       },
@@ -389,6 +451,23 @@ export default defineProvider({
     }
     if (typeof filters?.kind === "string" && filters.kind !== "all" && (KIND_OPTIONS as readonly string[]).includes(filters.kind)) {
       args.push(`kind: "${filters.kind}"`);
+    }
+
+    const rawRating = typeof filters?.maxRating === "string"
+      ? filters.maxRating
+      : typeof filters?.rating === "string"
+        ? filters.rating
+        : undefined;
+    const allowAdult = filters?.allowAdult === true || filters?.censored === false;
+    const explicitCensored = typeof filters?.censored === "boolean" ? filters.censored : undefined;
+
+    if (rawRating && SHIKIMORI_RATING_TIERS[rawRating]) {
+      const tier = SHIKIMORI_RATING_TIERS[rawRating];
+      const includeRx = rawRating === "r_plus" && allowAdult;
+      args.push(`rating: "${includeRx ? tier.withRx : tier.safe}"`);
+      args.push(`censored: ${!includeRx}`);
+    } else if (filters?.allowAdult !== undefined || explicitCensored !== undefined) {
+      args.push(`censored: ${!allowAdult}`);
     }
 
     const graphQuery = `{

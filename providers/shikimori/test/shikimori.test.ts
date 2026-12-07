@@ -547,4 +547,57 @@ describe("Shikimori Provider (TypeScript)", () => {
     expect(res?.relatedAnime).toHaveLength(1);
     expect(res?.relatedAnime?.[0]?.anime?.mediaRef.id).toBe("shikimori:52991");
   });
+
+  it("exposes content policy and disables filters in SCRAPING mode", async () => {
+    delete settings["providerMode"];
+    const apiPolicy = await provider.getContentPolicy!(mockContext);
+    expect(apiPolicy.supportsAgeRating).toBe(true);
+    expect(apiPolicy.supportsAdultToggle).toBe(true);
+    expect(apiPolicy.ratingTiers.map((t) => t.id)).toEqual(["g", "pg_13", "r", "r_plus"]);
+
+    settings["providerMode"] = "SCRAPING";
+    const scrapingPolicy = await provider.getContentPolicy!(mockContext);
+    expect(scrapingPolicy.supportsAgeRating).toBe(false);
+    expect(scrapingPolicy.supportsAdultToggle).toBe(false);
+    expect(scrapingPolicy.unsupportedReason).toBeTruthy();
+
+    const scrapingFilters = await provider.getFilters!(mockContext);
+    expect(scrapingFilters[0].isAvailable).toBe(false);
+    expect(scrapingFilters[0].unavailableReason).toBeTruthy();
+    delete settings["providerMode"];
+  });
+
+  it("applies maxRating and allowAdult (rx) filters in GraphQL search", async () => {
+    mockFetch.mockImplementationOnce(async (_url: string, init: any) => {
+      const body = JSON.parse(init.body);
+      expect(body.query).toContain('rating: "g,pg,pg_13,r,r_plus,rx"');
+      expect(body.query).toContain("censored: false");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { animes: [] } }),
+      };
+    });
+
+    await provider.getSearch!("", 1, 20, mockContext, {
+      maxRating: "r_plus",
+      allowAdult: true,
+    });
+
+    mockFetch.mockImplementationOnce(async (_url: string, init: any) => {
+      const body = JSON.parse(init.body);
+      expect(body.query).toContain('rating: "g,pg,pg_13"');
+      expect(body.query).toContain("censored: true");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { animes: [] } }),
+      };
+    });
+
+    await provider.getSearch!("", 1, 20, mockContext, {
+      maxRating: "pg_13",
+      allowAdult: true,
+    });
+  });
 });

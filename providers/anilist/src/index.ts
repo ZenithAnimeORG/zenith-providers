@@ -289,30 +289,64 @@ export default defineProvider({
     throw new Error(`Unsupported action: ${actionId}`);
   },
 
-  async getFilters(): Promise<FilterGroup[]> {
+  async getContentPolicy(context) {
+    const en = context?.locale?.toLowerCase().startsWith("en") === true;
+    return {
+      supportsAgeRating: false,
+      ratingTiers: [],
+      supportsAdultToggle: true,
+      unsupportedReason: en
+        ? "AniList does not support age-rating tiers; only the 18+ (isAdult) filter is available."
+        : "AniList не поддерживает уровни возрастного рейтинга; доступен только фильтр 18+ (isAdult).",
+    };
+  },
+
+  async getFilters(context): Promise<FilterGroup[]> {
+    const en = context?.locale?.toLowerCase().startsWith("en") === true;
     return [
       {
-        name: "Catalog",
+        name: en ? "Catalog" : "Каталог",
         filters: [
           {
             type: "select",
             id: "sort",
-            name: "Sort",
+            name: en ? "Sort" : "Сортировка",
             options: [...SORT_OPTIONS],
+            optionLabels: en
+              ? {
+                  POPULARITY_DESC: "Popularity",
+                  TRENDING_DESC: "Trending",
+                  SCORE_DESC: "Score",
+                  START_DATE_DESC: "Release date",
+                  TITLE_ROMAJI: "Title",
+                }
+              : {
+                  POPULARITY_DESC: "Популярность",
+                  TRENDING_DESC: "В тренде",
+                  SCORE_DESC: "Оценка",
+                  START_DATE_DESC: "Дата выхода",
+                  TITLE_ROMAJI: "Название",
+                },
             defaultIndex: 0,
           },
           {
             type: "select",
             id: "status",
-            name: "Status",
+            name: en ? "Status" : "Статус",
             options: [...STATUS_OPTIONS],
+            optionLabels: en
+              ? { ALL: "All", RELEASING: "Airing", FINISHED: "Finished", NOT_YET_RELEASED: "Upcoming", CANCELLED: "Cancelled" }
+              : { ALL: "Все", RELEASING: "Онгоинг", FINISHED: "Вышел", NOT_YET_RELEASED: "Анонс", CANCELLED: "Отменён" },
             defaultIndex: 0,
           },
           {
             type: "select",
             id: "format",
-            name: "Format",
+            name: en ? "Format" : "Формат",
             options: [...FORMAT_OPTIONS],
+            optionLabels: en
+              ? { ALL: "All", TV: "TV", MOVIE: "Movie", OVA: "OVA", ONA: "ONA", SPECIAL: "Special" }
+              : { ALL: "Все", TV: "TV", MOVIE: "Фильм", OVA: "OVA", ONA: "ONA", SPECIAL: "Спешл" },
             defaultIndex: 0,
           },
         ],
@@ -343,6 +377,9 @@ export default defineProvider({
     }
     if (typeof filters?.format === "string" && filters.format !== "ALL" && (FORMAT_OPTIONS as readonly string[]).includes(filters.format)) {
       mediaArgs.push(`format: ${filters.format}`);
+    }
+    if (filters?.allowAdult === false || filters?.censored === true) {
+      mediaArgs.push("isAdult: false");
     }
 
     const graphQuery = `query {

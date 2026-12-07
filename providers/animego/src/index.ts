@@ -373,16 +373,32 @@ export default defineProvider({
     });
   },
 
-  async getFilters(): Promise<FilterGroup[]> {
+  async getContentPolicy(context) {
+    const en = context?.locale?.toLowerCase().startsWith("en") === true;
+    return {
+      supportsAgeRating: false,
+      ratingTiers: [],
+      supportsAdultToggle: false,
+      unsupportedReason: en
+        ? "AnimeGO does not expose age-rating or 18+ catalog filtering."
+        : "AnimeGO не предоставляет фильтрацию по возрастному рейтингу или 18+.",
+    };
+  },
+
+  async getFilters(context): Promise<FilterGroup[]> {
+    const en = context?.locale?.toLowerCase().startsWith("en") === true;
     return [
       {
-        name: "Каталог",
+        name: en ? "Catalog" : "Каталог",
         filters: [
           {
             type: "select",
             id: "sort",
-            name: "Сортировка",
+            name: en ? "Sort" : "Сортировка",
             options: ["rating", "updated", "year"],
+            optionLabels: en
+              ? { rating: "By rating", updated: "Recently updated", year: "By year" }
+              : { rating: "По рейтингу", updated: "По дате обновления", year: "По году" },
             defaultIndex: 0,
           },
         ],

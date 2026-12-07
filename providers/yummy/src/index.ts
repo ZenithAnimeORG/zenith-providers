@@ -252,16 +252,32 @@ export default defineProvider({
     throw new Error(`Unsupported action: ${actionId}`);
   },
 
-  async getFilters(): Promise<FilterGroup[]> {
+  async getContentPolicy(context) {
+    const en = context?.locale?.toLowerCase().startsWith("en") === true;
+    return {
+      supportsAgeRating: false,
+      ratingTiers: [],
+      supportsAdultToggle: false,
+      unsupportedReason: en
+        ? "YummyAnime does not support age-rating or 18+ catalog filtering."
+        : "YummyAnime не поддерживает фильтрацию по возрастному рейтингу или 18+.",
+    };
+  },
+
+  async getFilters(context): Promise<FilterGroup[]> {
+    const en = context?.locale?.toLowerCase().startsWith("en") === true;
     return [
       {
-        name: "Каталог",
+        name: en ? "Catalog" : "Каталог",
         filters: [
           {
             type: "select",
             id: "sort",
-            name: "Сортировка",
+            name: en ? "Sort" : "Сортировка",
             options: ["popular", "rating", "updates", "year"],
+            optionLabels: en
+              ? { popular: "Popular", rating: "By rating", updates: "Recently updated", year: "By year" }
+              : { popular: "Популярное", rating: "По рейтингу", updates: "По обновлениям", year: "По году" },
             defaultIndex: 0,
           },
         ],

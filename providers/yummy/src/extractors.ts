@@ -86,9 +86,19 @@ export async function extractCvhStreams(
           url: qUrl.trim(),
           quality: label,
           isHls: false,
+          format: "mp4",
           headers: { "User-Agent": userAgent },
         });
       }
+    }
+    if (streams.length === 0 && typeof sources.hlsUrl === "string" && sources.hlsUrl.trim().startsWith("http")) {
+      streams.push({
+        url: sources.hlsUrl.trim(),
+        quality: "Auto",
+        isHls: true,
+        format: "hls",
+        headers: { "User-Agent": userAgent },
+      });
     }
     return streams;
   } catch (e: unknown) {

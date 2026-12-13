@@ -14,7 +14,7 @@
     "ci": "npm run typecheck && npm test && npm run package && npm run verify && npm run index"
   },
   "dependencies": {
-    "@zenith/sdk": "file:vendor/zenith-sdk-0.1.0.tgz",
+    "@zenith-anime/sdk": "^0.2.0",
     "crypto-js": "^4.2.0"
   },
   "devDependencies": {

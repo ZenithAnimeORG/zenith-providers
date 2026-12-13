@@ -1,4 +1,4 @@
-import { defineProvider } from "@zenith/sdk/provider";
+import { defineProvider } from "@zenith-anime/sdk/provider";
 import type {
   MediaRef,
   ProviderContext,
@@ -7,8 +7,8 @@ import type {
   ProviderSubtitle,
   ProviderTranslationType,
   ProviderVideoSource,
-} from "@zenith/sdk";
-import "@zenith/sdk/dispatcher";
+} from "@zenith-anime/sdk";
+import "@zenith-anime/sdk/dispatcher";
 
 export const BASIC_AUTH_HEADER = "Basic bGlmdDE6bGlmdDE=";
 

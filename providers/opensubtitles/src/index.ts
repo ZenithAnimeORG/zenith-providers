@@ -1,6 +1,6 @@
-import { defineProvider } from "@zenith/sdk/provider";
-import type { ProviderContext, ProviderSubtitle } from "@zenith/sdk";
-import "@zenith/sdk/dispatcher";
+import { defineProvider } from "@zenith-anime/sdk/provider";
+import type { ProviderContext, ProviderSubtitle } from "@zenith-anime/sdk";
+import "@zenith-anime/sdk/dispatcher";
 
 declare const __ZENITH_OPENSUBTITLES_API_KEY__: string | undefined;
 

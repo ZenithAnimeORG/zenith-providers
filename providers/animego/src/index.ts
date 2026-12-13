@@ -1,4 +1,4 @@
-import { defineProvider } from "@zenith/sdk/provider";
+import { defineProvider } from "@zenith-anime/sdk/provider";
 import type {
   CatalogMediaDetails,
   CatalogMediaItem,
@@ -11,9 +11,9 @@ import type {
   ProviderMediaStream,
   ProviderTranslationType,
   ProviderVideoSource,
-} from "@zenith/sdk";
-import { loadHtml } from "@zenith/sdk/dom";
-import "@zenith/sdk/dispatcher";
+} from "@zenith-anime/sdk";
+import { loadHtml } from "@zenith-anime/sdk/dom";
+import "@zenith-anime/sdk/dispatcher";
 import { buildMirrorList, resolveUrl } from "../../../shared/http.js";
 import { runProbe, runTest } from "../../../shared/probe.js";
 import { parseFloatSafe, parseYear } from "../../../shared/media.js";
@@ -286,11 +286,18 @@ export function parseGridItems(html: string, baseUrl: string): CatalogMediaItem[
   const $ = loadHtml(html);
   const items: CatalogMediaItem[] = [];
 
-  $(".ani-grid__item, .anime-grid-item").each((_, el) => {
+  $(".ani-grid__item, .ani-list__item, .anime-grid-item").each((_, el) => {
     const $el = $(el);
-    const link = $el.find(".ani-grid__item-title a, a[href*='/anime/']").first();
+    if ($el.attr("aria-hidden") === "true") return;
+    let link = $el.find(".ani-grid__item-title a, .ani-list__item-title a").first();
+    if (link.length === 0) {
+      link = $el
+        .find("a[href*='/anime/']")
+        .filter((_, a) => $(a).text().trim().length > 0)
+        .first();
+    }
     const href = link.attr("href")?.trim();
-    const title = link.text().trim();
+    const title = link.text().trim() || link.attr("title")?.trim() || "";
     if (!href || !title) return;
 
     const fullUrl = resolveUrl(baseUrl, href);
@@ -299,10 +306,10 @@ export function parseGridItems(html: string, baseUrl: string): CatalogMediaItem[
     const posterSrc = img.attr("data-original") || img.attr("src") || null;
     const posterUrl = resolveUrl(baseUrl, posterSrc);
 
-    const yearText = $el.find(".ani-grid__item-info a[href*='/year/'], .anime-year").text().trim();
+    const yearText = $el.find(".ani-grid__item-info a[href*='/year/'], .anime-year, a[href*='/year/']").text().trim();
     const year = parseYear(yearText) ?? null;
 
-    const ratingText = $el.find(".ani-grid__item-rating, .rating-value").text().trim();
+    const ratingText = $el.find(".rating-badge, .ani-grid__item-rating, .rating-value").first().text().trim();
     const score = parseFloatSafe(ratingText) ?? null;
 
     items.push({
@@ -554,7 +561,7 @@ export default defineProvider({
       const title = $("h1").first().text().trim() || mediaRef.title || "";
       const originalTitle = $(".anime-title-orig, .text-gray-dark-6").first().text().trim() || undefined;
       const description = $(".description, [itemprop='description']").first().text().trim() || undefined;
-      const img = $(".anime-poster img, .ani-grid__item-image img").first();
+      const img = $(".anime-poster img, .ani-grid__item-picture img, .ani-grid__item-image img, .image__img").first();
       const posterSrc = img.attr("data-original") || img.attr("src") || null;
       const posterUrl = resolveUrl(baseUrl, posterSrc);
 
@@ -567,7 +574,7 @@ export default defineProvider({
         .map((_, el) => $(el).text().trim())
         .get()
         .filter(Boolean);
-      const score = parseFloatSafe($(".rating-value").first().text().trim());
+      const score = parseFloatSafe($(".rating-badge, .rating-value").first().text().trim());
 
       return {
         mediaRef: { ...mediaRef, id: pageUrl, title },
@@ -617,7 +624,7 @@ export default defineProvider({
     if (!fetched) return null;
 
     const $ = loadHtml(fetched.html);
-    const posterEl = $(".ani-grid__item-image img, .anime-grid-lazy img, [data-original]").first();
+    const posterEl = $(".ani-grid__item-picture img, .ani-grid__item-image img, .anime-grid-lazy img, [data-original]").first();
     const posterSrc = posterEl.attr("data-original") || posterEl.attr("src") || null;
     return resolveUrl(fetched.baseUrl, posterSrc);
   },

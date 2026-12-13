@@ -5,7 +5,7 @@ import providerExport, {
   parseOtherAnimeInfo,
   unescapeJsString,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk";
+import { ProviderContext } from "@zenith-anime/sdk";
 
 const provider = providerExport.definition;
 
@@ -134,10 +134,18 @@ describe("AniType Provider (TypeScript)", () => {
     });
 
     it("probes status and reports active mirror", async () => {
+      mockFetch.mockResolvedValueOnce({ ok: true, status: 200 });
       const res = await provider.probeStatus!(mockContext);
       expect(res.status).toBe("OK");
       expect(res.isOperational).toBe(true);
       expect(res.details?.mirror).toBe("https://wwwanitype.fun/");
+    });
+
+    it("probes status and reports ERROR when upstream fails", async () => {
+      mockFetch.mockResolvedValueOnce({ ok: false, status: 525 });
+      const res = await provider.probeStatus!(mockContext);
+      expect(res.status).toBe("ERROR");
+      expect(res.isOperational).toBe(false);
     });
 
     it("executes ping action", async () => {

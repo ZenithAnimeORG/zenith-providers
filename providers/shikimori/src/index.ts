@@ -1,5 +1,4 @@
-import { defineProvider } from "@zenith/sdk/provider";
-import { loadHtml } from "@zenith/sdk/dom";
+import { defineProvider } from "@zenith-anime/sdk/provider";
 import type {
   CatalogCharacterDetails,
   CatalogMangaDetails,
@@ -12,23 +11,18 @@ import type {
   MediaRef,
   ProviderContext,
   UserMediaStatus,
-} from "@zenith/sdk";
-import "@zenith/sdk/dispatcher";
+} from "@zenith-anime/sdk";
+import "@zenith-anime/sdk/dispatcher";
 import { buildMirrorList, normalizeBaseUrl, resolveUrl } from "../../../shared/http.js";
 import { runProbe, runTest } from "../../../shared/probe.js";
 
 const DEFAULT_MIRRORS = [
-  "https://shikimori.one",
   "https://shikimori.io",
+  "https://shikimori.one",
   "https://shikimori.me",
 ] as const;
 
 const USER_AGENT = "Zenith-App/1.1.0";
-
-export async function getProviderMode(context: ProviderContext): Promise<"API" | "SCRAPING"> {
-  const mode = (await context.getSetting("providerMode"))?.trim();
-  return mode === "SCRAPING" ? "SCRAPING" : "API";
-}
 
 async function getMirrors(context: ProviderContext): Promise<string[]> {
   const configured = (await context.getSetting("base_url"))?.trim();
@@ -304,18 +298,7 @@ export default defineProvider({
   },
 
   async getContentPolicy(context) {
-    const mode = await getProviderMode(context);
     const en = isEnglishLocale(context);
-    if (mode === "SCRAPING") {
-      return {
-        supportsAgeRating: false,
-        ratingTiers: [],
-        supportsAdultToggle: false,
-        unsupportedReason: en
-          ? "Age rating and 18+ filters are unavailable in Shikimori Scraping mode. Switch to API mode in provider settings."
-          : "Фильтр возрастного рейтинга и 18+ недоступен в режиме скрапинга Shikimori. Переключите режим на API в настройках провайдера.",
-      };
-    }
     return {
       supportsAgeRating: true,
       ratingTiers: [
@@ -329,20 +312,12 @@ export default defineProvider({
   },
 
   async getFilters(context): Promise<FilterGroup[]> {
-    const mode = await getProviderMode(context);
     const en = isEnglishLocale(context);
-    const scrapingUnavailable = mode === "SCRAPING";
-    const unavailableReason = scrapingUnavailable
-      ? en
-        ? "Catalog filters are unavailable in Shikimori Scraping mode. Switch to API mode."
-        : "Фильтры каталога недоступны в режиме скрапинга Shikimori. Переключите режим на API."
-      : undefined;
 
     return [
       {
         name: en ? "Catalog" : "Каталог",
-        isAvailable: !scrapingUnavailable,
-        unavailableReason,
+        isAvailable: true,
         filters: [
           {
             type: "select",
@@ -353,8 +328,7 @@ export default defineProvider({
               ? { popularity: "Popularity", ranked: "Score", aired_on: "Release date", episodes: "Episodes", name: "Title" }
               : { popularity: "Популярность", ranked: "Рейтинг", aired_on: "Дата выхода", episodes: "Эпизоды", name: "Название" },
             defaultIndex: 0,
-            isAvailable: !scrapingUnavailable,
-            unavailableReason,
+            isAvailable: true,
           },
           {
             type: "select",
@@ -365,8 +339,7 @@ export default defineProvider({
               ? { all: "All", ongoing: "Ongoing", released: "Released", anons: "Announced" }
               : { all: "Все", ongoing: "Онгоинг", released: "Вышел", anons: "Анонс" },
             defaultIndex: 0,
-            isAvailable: !scrapingUnavailable,
-            unavailableReason,
+            isAvailable: true,
           },
           {
             type: "select",
@@ -377,8 +350,7 @@ export default defineProvider({
               ? { all: "All", tv: "TV Series", movie: "Movie", ova: "OVA", ona: "ONA", special: "Special" }
               : { all: "Все", tv: "TV Сериал", movie: "Фильм", ova: "OVA", ona: "ONA", special: "Спешл" },
             defaultIndex: 0,
-            isAvailable: !scrapingUnavailable,
-            unavailableReason,
+            isAvailable: true,
           },
         ],
       },
@@ -389,52 +361,6 @@ export default defineProvider({
     const cleanQuery = query.trim();
     const safePage = Math.max(1, Math.floor(Number(page) || 1));
     const safeSize = Math.max(1, Math.min(50, Math.floor(Number(pageSize) || 20)));
-
-    const mode = await getProviderMode(context);
-    if (mode === "SCRAPING") {
-      const base = await getBaseUrl(context);
-      try {
-        const searchUrl = `${base}/animes?search=${encodeURIComponent(cleanQuery)}&page=${safePage}`;
-        const res = await context.fetch(searchUrl, {
-          headers: { "User-Agent": USER_AGENT },
-        });
-        if (res.ok) {
-          const html = await res.text();
-          const $ = loadHtml(html);
-          const scrapedItems: CatalogMediaItem[] = [];
-          const seenIds = new Set<string>();
-          $("article.c-anime, .cc-entries article, .c-column").each((_, el) => {
-            const link = $(el).find("a[href*='/animes/']").first();
-            const href = link.attr("href") || $(el).attr("href") || "";
-            const idMatch = href.match(/\/animes\/([0-9a-zA-Z_-]+)/);
-            const title = $(el).find(".title, .name, .headline").text().trim() || link.attr("title") || "";
-            const poster = $(el).find("img").attr("src") || $(el).find("img").attr("data-src") || "";
-            if (idMatch && title && !seenIds.has(idMatch[1])) {
-              seenIds.add(idMatch[1]);
-              const rawId = idMatch[1].replace(/^[a-z]/i, "").split("-")[0];
-              scrapedItems.push({
-                mediaRef: {
-                  id: `shikimori:${rawId}`,
-                  title,
-                  externalIds: { shikimori: rawId, mal: rawId },
-                },
-                title,
-                posterUrl: resolveUrl(base, poster),
-              });
-            }
-          });
-          if (scrapedItems.length > 0) {
-            return {
-              items: scrapedItems.slice(0, safeSize),
-              hasNextPage: scrapedItems.length > safeSize,
-            };
-          }
-        }
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        context.logger?.warn?.(`Shikimori scraping fallback: ${msg}`);
-      }
-    }
 
     const args: string[] = [`page: ${safePage}`, `limit: ${safeSize}`];
     if (cleanQuery.length > 0) {

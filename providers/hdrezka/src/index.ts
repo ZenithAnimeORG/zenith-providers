@@ -1,4 +1,4 @@
-import { defineProvider } from "@zenith/sdk/provider";
+import { defineProvider } from "@zenith-anime/sdk/provider";
 import type {
   MediaRef,
   ProviderContext,
@@ -6,10 +6,10 @@ import type {
   ProviderMediaStream,
   ProviderTranslationType,
   ProviderVideoSource,
-} from "@zenith/sdk";
-import { loadHtml } from "@zenith/sdk/dom";
+} from "@zenith-anime/sdk";
+import { loadHtml } from "@zenith-anime/sdk/dom";
 import CryptoJS from "crypto-js";
-import "@zenith/sdk/dispatcher";
+import "@zenith-anime/sdk/dispatcher";
 
 export async function getProviderMode(context: ProviderContext): Promise<"API" | "SCRAPING"> {
   const mode = (await context.getSetting("providerMode"))?.trim();

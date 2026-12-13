@@ -1,7 +1,7 @@
-import { defineProvider } from "@zenith/sdk/provider";
-import type { MediaRef, ProviderContext, ProviderTorrentSource } from "@zenith/sdk";
-import { loadHtml } from "@zenith/sdk/dom";
-import "@zenith/sdk/dispatcher";
+import { defineProvider } from "@zenith-anime/sdk/provider";
+import type { MediaRef, ProviderContext, ProviderTorrentSource } from "@zenith-anime/sdk";
+import { loadHtml } from "@zenith-anime/sdk/dom";
+import "@zenith-anime/sdk/dispatcher";
 
 export function parseByteSize(str: string): number {
   if (!str) return 0;
@@ -162,6 +162,16 @@ export default defineProvider({
   async probeStatus(context) {
     const start = Date.now();
     const mirror = await getEffectiveMirror(context);
+    const cookie = (await context.getSetting("cookie"))?.trim();
+    if (!cookie) {
+      return {
+        status: "DEGRADED",
+        isOperational: false,
+        message: "Для поиска на RuTracker требуется cookie (bb_session) в настройках",
+        details: { mirror },
+        latencyMs: Date.now() - start,
+      };
+    }
     return {
       status: "OK",
       isOperational: true,

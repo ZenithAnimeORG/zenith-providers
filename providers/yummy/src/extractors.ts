@@ -1,4 +1,4 @@
-import type { ProviderContext, ProviderMediaStream } from "@zenith/sdk";
+import type { ProviderContext, ProviderMediaStream } from "@zenith-anime/sdk";
 
 function parseIntSafe(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return Math.trunc(value);
@@ -29,6 +29,7 @@ export async function extractCvhStreams(
       headers: {
         "User-Agent": userAgent,
         Referer: "https://ru.yummyani.me/",
+        Origin: "https://ru.yummyani.me",
         Accept: "application/json",
       },
     });
@@ -61,6 +62,7 @@ export async function extractCvhStreams(
         headers: {
           "User-Agent": userAgent,
           Referer: "https://ru.yummyani.me/",
+          Origin: "https://ru.yummyani.me",
           Accept: "application/json",
         },
       },

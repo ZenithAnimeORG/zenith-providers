@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import providerExport, { extractMalId, getBaseUrl } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk";
+import { ProviderContext } from "@zenith-anime/sdk";
 
 const provider = providerExport.definition;
 

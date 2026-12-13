@@ -3,7 +3,7 @@ import {
   BalancedTranslationItem,
   ProviderTranslationType,
   defineProvider,
-} from "@zenith/sdk";
+} from "@zenith-anime/sdk";
 
 interface StudioPreset {
   id: string;

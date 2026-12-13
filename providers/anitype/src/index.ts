@@ -1,4 +1,4 @@
-import { defineProvider } from "@zenith/sdk/provider";
+import { defineProvider } from "@zenith-anime/sdk/provider";
 import type {
   MediaRef,
   ProviderContext,
@@ -7,8 +7,8 @@ import type {
   ProviderTranslationType,
   ProviderVideoSource,
   SkipInterval,
-} from "@zenith/sdk";
-import "@zenith/sdk/dispatcher";
+} from "@zenith-anime/sdk";
+import "@zenith-anime/sdk/dispatcher";
 
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -158,12 +158,34 @@ export default defineProvider({
   async probeStatus(context) {
     const start = Date.now();
     const base = await getBaseUrl(context);
-    return {
-      status: "OK",
-      isOperational: true,
-      details: { mirror: base },
-      latencyMs: Date.now() - start,
-    };
+    try {
+      const res = await context.fetch(`${base}skips/find/54856/1`, {
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      });
+      if (res.ok || res.status === 404) {
+        return {
+          status: "OK",
+          isOperational: true,
+          details: { mirror: base },
+          latencyMs: Date.now() - start,
+        };
+      }
+      return {
+        status: "ERROR",
+        isOperational: false,
+        message: `HTTP ${res.status}`,
+        details: { mirror: base },
+        latencyMs: Date.now() - start,
+      };
+    } catch (e: any) {
+      return {
+        status: "ERROR",
+        isOperational: false,
+        message: e?.message || String(e),
+        details: { mirror: base },
+        latencyMs: Date.now() - start,
+      };
+    }
   },
 
   async executeAction(actionId, context) {

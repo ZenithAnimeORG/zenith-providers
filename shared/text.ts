@@ -1,4 +1,4 @@
-import type { MediaRef } from "@zenith/sdk";
+import type { MediaRef } from "@zenith-anime/sdk";
 
 export function cleanText(text: string | null | undefined): string {
   if (!text) return "";

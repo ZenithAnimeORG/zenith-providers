@@ -5,7 +5,7 @@ import providerExport, {
   extractMalId,
   DEFAULT_ANIME_SKIP_CLIENT_ID,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk";
+import { ProviderContext } from "@zenith-anime/sdk";
 
 const provider = providerExport.definition;
 

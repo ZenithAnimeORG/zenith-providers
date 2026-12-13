@@ -7,7 +7,7 @@ import importerExport, {
   parseAnixartCsv,
   ANIXART_INSTRUCTIONS,
 } from "../src/index.js";
-import { handleZenithDispatch } from "@zenith/sdk/dispatcher";
+import { handleZenithDispatch } from "@zenith-anime/sdk/dispatcher";
 
 const importer = importerExport.definition;
 

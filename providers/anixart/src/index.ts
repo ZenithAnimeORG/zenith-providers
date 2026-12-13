@@ -1,13 +1,13 @@
-import { defineBookmarkImporter } from "@zenith/sdk/bookmark-importer";
-import { defineProvider } from "@zenith/sdk/provider";
+import { defineBookmarkImporter } from "@zenith-anime/sdk/bookmark-importer";
+import { defineProvider } from "@zenith-anime/sdk/provider";
 import type {
   ImportInstructionStep,
   ImportPreviewResult,
   RawImportEntry,
   UserMediaStatus,
-} from "@zenith/sdk";
-import { BookmarkSource, ImportContext } from "@zenith/sdk/bookmark-importer";
-import "@zenith/sdk/dispatcher";
+} from "@zenith-anime/sdk";
+import { BookmarkSource, ImportContext } from "@zenith-anime/sdk/bookmark-importer";
+import "@zenith-anime/sdk/dispatcher";
 
 export const ANIXART_INSTRUCTIONS: ImportInstructionStep[] = [
   {

@@ -7,7 +7,7 @@ import providerExport, {
   extractMagnetFromTopicHtml,
   getEffectiveMirror,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk";
+import { ProviderContext } from "@zenith-anime/sdk";
 
 const provider = providerExport.definition;
 

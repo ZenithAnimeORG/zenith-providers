@@ -1,4 +1,4 @@
-import { defineProvider } from "@zenith/sdk/provider";
+import { defineProvider } from "@zenith-anime/sdk/provider";
 import type {
   CatalogMediaDetails,
   CatalogMediaItem,
@@ -8,8 +8,8 @@ import type {
   MediaRef,
   ProviderContext,
   UserMediaStatus,
-} from "@zenith/sdk";
-import "@zenith/sdk/dispatcher";
+} from "@zenith-anime/sdk";
+import "@zenith-anime/sdk/dispatcher";
 import { stripHtml } from "../../../shared/text.js";
 import { runProbe, runTest } from "../../../shared/probe.js";
 

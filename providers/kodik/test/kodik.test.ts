@@ -5,7 +5,7 @@ import providerExport, {
   decryptAesCbc,
   extractKodikMetadata,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk";
+import { ProviderContext } from "@zenith-anime/sdk";
 import CryptoJS from "crypto-js";
 
 const provider = providerExport.definition;

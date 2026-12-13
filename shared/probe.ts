@@ -1,4 +1,4 @@
-import type { ProviderStatusInfo, ProviderTestResult } from "@zenith/sdk";
+import type { ProviderStatusInfo, ProviderTestResult } from "@zenith-anime/sdk";
 
 export async function runTest(
   fn: () => Promise<{ ok: boolean; message: string; error?: string }>,

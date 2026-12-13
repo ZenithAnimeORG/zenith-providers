@@ -1,5 +1,4 @@
-import { defineProvider } from "@zenith/sdk/provider";
-import { loadHtml } from "@zenith/sdk/dom";
+import { defineProvider } from "@zenith-anime/sdk/provider";
 import type {
   CatalogMediaDetails,
   CatalogMediaItem,
@@ -12,18 +11,13 @@ import type {
   ProviderMediaStream,
   ProviderTorrentSource,
   ProviderVideoSource,
-} from "@zenith/sdk";
-import "@zenith/sdk/dispatcher";
+} from "@zenith-anime/sdk";
+import "@zenith-anime/sdk/dispatcher";
 import { runProbe, runTest } from "../../../shared/probe.js";
 import { parseIntSafe, parseYear } from "../../../shared/media.js";
 import { titleSimilarity } from "../../../shared/text.js";
 
 const USER_AGENT = "Zenith-App/1.1.0";
-
-export async function getProviderMode(context: ProviderContext): Promise<"API" | "SCRAPING"> {
-  const mode = (await context.getSetting("providerMode"))?.trim();
-  return mode === "SCRAPING" ? "SCRAPING" : "API";
-}
 
 export const DEFAULT_ANILIBRIA_TRACKERS = [
   "http://anilibria.top:6969/announce",
@@ -66,12 +60,59 @@ export function buildAniLibriaMagnet(
   return uri;
 }
 
-export async function getBaseApiUrl(context: ProviderContext): Promise<string> {
+export const DEFAULT_API_MIRRORS = [
+  "https://anilibria.top/api/v1/",
+  "https://aniliberty.top/api/v1/",
+] as const;
+
+export async function getBaseApiUrls(context: ProviderContext): Promise<string[]> {
   const configured = (await context.getSetting("base_url"))?.trim();
+  const list: string[] = [];
   if (configured && configured.startsWith("http")) {
-    return configured.endsWith("/") ? configured : `${configured}/`;
+    list.push(configured.endsWith("/") ? configured : `${configured}/`);
   }
-  return "https://anilibria.top/api/v1/";
+  for (const m of DEFAULT_API_MIRRORS) {
+    if (!list.includes(m)) list.push(m);
+  }
+  return list;
+}
+
+export async function getBaseApiUrl(context: ProviderContext): Promise<string> {
+  const urls = await getBaseApiUrls(context);
+  return urls[0] ?? DEFAULT_API_MIRRORS[0];
+}
+
+async function fetchApiWithFallback(
+  path: string,
+  context: ProviderContext,
+): Promise<{ res: Awaited<ReturnType<ProviderContext["fetch"]>>; baseApi: string; baseDomain: string }> {
+  const mirrors = await getBaseApiUrls(context);
+  let lastRes: Awaited<ReturnType<ProviderContext["fetch"]>> | null = null;
+  let lastBase = mirrors[0] ?? DEFAULT_API_MIRRORS[0];
+  let lastErr: unknown = null;
+
+  for (const baseApi of mirrors) {
+    lastBase = baseApi;
+    try {
+      const res = await context.fetch(`${baseApi}${path.replace(/^\/+/, "")}`, {
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      });
+      if (res.ok) {
+        return { res, baseApi, baseDomain: getBaseDomain(baseApi) };
+      }
+      lastRes = res;
+      if (res.status < 500 && res.status !== 410 && res.status !== 403) {
+        return { res, baseApi, baseDomain: getBaseDomain(baseApi) };
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  if (lastRes) {
+    return { res: lastRes, baseApi: lastBase, baseDomain: getBaseDomain(lastBase) };
+  }
+  throw lastErr ?? new Error("All AniLibria/AniLiberty API mirrors failed");
 }
 
 export function getBaseDomain(apiUrl: string): string {
@@ -104,6 +145,10 @@ export interface AniLibriaRelease {
   episodes_total?: number | string;
   genres?: Array<string | { name?: string }>;
   status?: { code?: string; description?: string };
+  is_ongoing?: boolean;
+  is_in_production?: boolean;
+  shikimori?: number | string | { id?: number | string; rating?: number | string } | null;
+  mal?: number | string | { id?: number | string; rating?: number | string } | null;
   poster?: {
     src?: string;
     preview?: string;
@@ -192,6 +237,29 @@ function extractReleaseTitle(rel: AniLibriaRelease): string {
   return rel.name?.russian || rel.name?.main || rel.names?.ru || rel.name?.english || rel.names?.en || rel.code || "";
 }
 
+function extractExternalId(val: AniLibriaRelease["shikimori"]): string | null {
+  if (val == null) return null;
+  if (typeof val === "number" || typeof val === "string") {
+    const s = String(val).trim();
+    return s || null;
+  }
+  if (typeof val === "object" && val.id != null) {
+    const s = String(val.id).trim();
+    return s || null;
+  }
+  return null;
+}
+
+function extractExternalScore(rel: AniLibriaRelease | null | undefined): number | null {
+  if (!rel) return null;
+  const raw =
+    (typeof rel.shikimori === "object" && rel.shikimori ? rel.shikimori.rating : null) ??
+    (typeof rel.mal === "object" && rel.mal ? rel.mal.rating : null);
+  if (raw == null) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 function mapReleaseToCatalogItem(rel: AniLibriaRelease, baseDomain: string): CatalogMediaItem {
   const id = String(rel.id ?? rel.code ?? "");
   const title = extractReleaseTitle(rel);
@@ -199,10 +267,17 @@ function mapReleaseToCatalogItem(rel: AniLibriaRelease, baseDomain: string): Cat
   const year = parseYear(rel.year ?? rel.season?.year) ?? null;
   const totalEpisodes = parseIntSafe(rel.episodes_total) ?? null;
 
+  const externalIds: Record<string, string> = {};
+  const shikiId = extractExternalId(rel.shikimori);
+  const malId = extractExternalId(rel.mal);
+  if (shikiId) externalIds.shikimori = shikiId;
+  if (malId) externalIds.mal = malId;
+
   return {
     mediaRef: {
       id,
       title,
+      ...(Object.keys(externalIds).length > 0 ? { externalIds } : {}),
       alternateTitles: [rel.code, rel.alias, rel.name?.english, rel.names?.en].filter(
         (x): x is string => typeof x === "string" && x.length > 0,
       ),
@@ -210,7 +285,7 @@ function mapReleaseToCatalogItem(rel: AniLibriaRelease, baseDomain: string): Cat
     title,
     originalTitle,
     posterUrl: extractReleasePoster(rel, baseDomain),
-    score: null,
+    score: extractExternalScore(rel),
     year,
     totalEpisodes,
   };
@@ -353,14 +428,11 @@ function collectQueries(mediaRef: MediaRef): string[] {
 export default defineProvider({
   async test(context) {
     return runTest(async () => {
-      const baseApi = await getBaseApiUrl(context);
-      const res = await context.fetch(`${baseApi}app/search/releases?query=Bocchi&limit=1`, {
-        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-      });
+      const { res, baseApi } = await fetchApiWithFallback("app/search/releases?query=Bocchi&limit=1", context);
       if (res.status >= 200 && res.status < 400) {
         const json = await res.json().catch(() => null);
         const count = parseReleasesPayload(json).length;
-        return { ok: true, message: `AniLibria API активен (найдено релизов: ${count})` };
+        return { ok: true, message: `AniLibria API активен (${getBaseDomain(baseApi)}, найдено релизов: ${count})` };
       }
       return { ok: false, message: `AniLibria вернул статус HTTP ${res.status}` };
     });
@@ -368,10 +440,7 @@ export default defineProvider({
 
   async probeStatus(context) {
     return runProbe(async () => {
-      const baseApi = await getBaseApiUrl(context);
-      const res = await context.fetch(`${baseApi}anime/releases/latest?limit=1`, {
-        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-      });
+      const { res, baseApi } = await fetchApiWithFallback("anime/releases/latest?limit=1", context);
       if (res.ok) {
         return { ok: true, status: "OK", details: { baseUrl: baseApi } };
       }
@@ -582,48 +651,6 @@ export default defineProvider({
       }
     }
 
-    const mode = await getProviderMode(context);
-    if (mode === "SCRAPING") {
-      try {
-        const searchUrl = `${baseDomain}/pages/catalog.php?search=${encodeURIComponent(cleanQuery)}`;
-        const res = await context.fetch(searchUrl, { headers: { "User-Agent": USER_AGENT } });
-        if (res.ok) {
-          const html = await res.text();
-          const $ = loadHtml(html);
-          const scrapedItems: CatalogMediaItem[] = [];
-          const seenIds = new Set<string>();
-          const nodes =
-            $(".good-item, .catalog-entry").length > 0
-              ? $(".good-item, .catalog-entry")
-              : $("a[href*='/release/']");
-          nodes.each((_, el) => {
-            const link = $(el).is("a") ? $(el) : $(el).find("a[href*='/release/']").first();
-            const href = link.attr("href") || "";
-            const title = link.find(".title, .good-title, h4").text().trim() || link.text().trim();
-            const poster = $(el).find("img").attr("src") || $(el).find("img").attr("data-src") || "";
-            const idMatch = href.match(/\/release\/([^./]+)/);
-            if (title && idMatch && !seenIds.has(idMatch[1])) {
-              seenIds.add(idMatch[1]);
-              scrapedItems.push({
-                mediaRef: { id: idMatch[1], title },
-                title,
-                posterUrl: normalizeUrl(poster, baseDomain),
-              });
-            }
-          });
-          if (scrapedItems.length > 0) {
-            return {
-              items: scrapedItems.slice(0, safeSize),
-              hasNextPage: scrapedItems.length > safeSize,
-            };
-          }
-        }
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        context.logger?.warn?.(`AniLibria scraping search fallback: ${msg}`);
-      }
-    }
-
     try {
       const res = await context.fetch(`${baseApi}app/search/releases?query=${encodeURIComponent(cleanQuery)}&limit=${safeSize}`, {
         headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
@@ -681,22 +708,34 @@ export default defineProvider({
       ? release.genres.map((g) => (typeof g === "string" ? g : g.name || "")).filter(Boolean)
       : [];
 
+    const derivedStatus =
+      release?.status?.code ||
+      release?.status?.description ||
+      (release?.is_ongoing ? "ONGOING" : release?.is_in_production ? "ANONS" : release ? "RELEASED" : null);
+
+    const externalIds: Record<string, string> = { ...(mediaRef.externalIds || {}) };
+    const shikiId = extractExternalId(release?.shikimori);
+    const malId = extractExternalId(release?.mal);
+    if (shikiId) externalIds.shikimori = shikiId;
+    if (malId) externalIds.mal = malId;
+
     return {
       mediaRef: {
         ...mediaRef,
         id: String(release?.id || mediaRef.id),
         title,
+        ...(Object.keys(externalIds).length > 0 ? { externalIds } : {}),
       },
       title,
       originalTitle: release?.name?.english || release?.names?.en || null,
       description: release?.description || null,
       posterUrl,
-      score: null,
+      score: extractExternalScore(release),
       year,
       episodesCount,
       genres,
       studios: ["AniLibria"],
-      status: release?.status?.code || null,
+      status: derivedStatus,
     };
   },
 

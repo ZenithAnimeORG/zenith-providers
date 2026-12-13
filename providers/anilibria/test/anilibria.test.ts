@@ -9,7 +9,7 @@ import providerExport, {
   getBaseApiUrl,
   getBaseDomain,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk";
+import { ProviderContext } from "@zenith-anime/sdk";
 
 const provider = providerExport.definition;
 
@@ -426,29 +426,6 @@ describe("AniLibria Provider (TypeScript)", () => {
       expect(details.description).toBe("История о застенчивой гитаристке");
       expect(details.genres).toEqual(["Комедия", "Музыка"]);
       expect(details.studios).toEqual(["AniLibria"]);
-    });
-
-    it("supports scraping mode for search when providerMode is SCRAPING", async () => {
-      settings["providerMode"] = "SCRAPING";
-      const sampleHtml = `
-        <div class="good-item">
-          <a href="/release/bocchi-the-rock.html">
-            <img src="/upload/bocchi.jpg" />
-            <div class="good-title">Одинокий рокер! (Scraped)</div>
-          </a>
-        </div>
-      `;
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: async () => sampleHtml,
-      });
-
-      const res = await provider.getSearch!("Bocchi", 1, 20, mockContext);
-      expect(res.items).toHaveLength(1);
-      expect(res.items[0].title).toBe("Одинокий рокер! (Scraped)");
-      expect(res.items[0].mediaRef.id).toBe("bocchi-the-rock");
-      expect(res.items[0].posterUrl).toBe("https://anilibria.top/upload/bocchi.jpg");
     });
   });
 });

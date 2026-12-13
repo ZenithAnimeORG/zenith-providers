@@ -1,7 +1,7 @@
-import { defineProvider } from "@zenith/sdk/provider";
-import type { MediaRef, ProviderContext, ProviderTorrentSource } from "@zenith/sdk";
-import { loadHtml } from "@zenith/sdk/dom";
-import "@zenith/sdk/dispatcher";
+import { defineProvider } from "@zenith-anime/sdk/provider";
+import type { MediaRef, ProviderContext, ProviderTorrentSource } from "@zenith-anime/sdk";
+import { loadHtml } from "@zenith-anime/sdk/dom";
+import "@zenith-anime/sdk/dispatcher";
 import { buildMirrorList } from "../../../shared/http.js";
 
 const DEFAULT_NYAA_MIRRORS = ["https://nyaa.si", "https://nyaa.land"] as const;

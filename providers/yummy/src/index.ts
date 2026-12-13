@@ -1,5 +1,5 @@
-import { defineProvider } from "@zenith/sdk/provider";
-import { loadHtml } from "@zenith/sdk/dom";
+import { defineProvider } from "@zenith-anime/sdk/provider";
+import { loadHtml } from "@zenith-anime/sdk/dom";
 import {
   extractAksorStreams,
   extractCvhStreams,
@@ -18,8 +18,8 @@ import type {
   ProviderMediaStream,
   ProviderTranslationType,
   ProviderVideoSource,
-} from "@zenith/sdk";
-import "@zenith/sdk/dispatcher";
+} from "@zenith-anime/sdk";
+import "@zenith-anime/sdk/dispatcher";
 import { resolveUrl } from "../../../shared/http.js";
 import { runProbe, runTest } from "../../../shared/probe.js";
 import { extractQueryCandidates, titleSimilarity } from "../../../shared/text.js";

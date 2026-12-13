@@ -3,7 +3,7 @@ import providerExport, {
   OPEN_SUBTITLES_BASE_URL,
   getApiKey,
 } from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk";
+import { ProviderContext } from "@zenith-anime/sdk";
 
 const provider = providerExport.definition;
 

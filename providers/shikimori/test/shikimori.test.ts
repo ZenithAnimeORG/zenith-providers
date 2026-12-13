@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import providerExport from "../src/index.js";
-import { ProviderContext } from "@zenith/sdk";
+import { ProviderContext } from "@zenith-anime/sdk";
 
 const provider = providerExport.definition;
 
@@ -441,30 +441,6 @@ describe("Shikimori Provider (TypeScript)", () => {
     expect((res as { error?: string }).error).toContain("Network connection refused");
   });
 
-  it("supports scraping mode for search when providerMode is SCRAPING", async () => {
-    settings["providerMode"] = "SCRAPING";
-    const sampleHtml = `
-      <div class="cc-entries">
-        <article class="c-anime">
-          <a class="cover" href="/animes/52991-sousou-no-frieren" title="Провожающая в последний путь Фрирен">
-            <img src="/system/animes/original/52991.jpg" />
-          </a>
-          <span class="title">Провожающая в последний путь Фрирен</span>
-        </article>
-      </div>
-    `;
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      text: async () => sampleHtml,
-    });
-
-    const res = await provider.getSearch!("Frieren", 1, 20, mockContext);
-    expect(res.items).toHaveLength(1);
-    expect(res.items[0].title).toBe("Провожающая в последний путь Фрирен");
-    expect(res.items[0].mediaRef.id).toBe("shikimori:52991");
-  });
-
   it("loads character details via REST endpoint", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
@@ -548,23 +524,14 @@ describe("Shikimori Provider (TypeScript)", () => {
     expect(res?.relatedAnime?.[0]?.anime?.mediaRef.id).toBe("shikimori:52991");
   });
 
-  it("exposes content policy and disables filters in SCRAPING mode", async () => {
-    delete settings["providerMode"];
+  it("exposes content policy and catalog filters", async () => {
     const apiPolicy = await provider.getContentPolicy!(mockContext);
     expect(apiPolicy.supportsAgeRating).toBe(true);
     expect(apiPolicy.supportsAdultToggle).toBe(true);
     expect(apiPolicy.ratingTiers.map((t) => t.id)).toEqual(["g", "pg_13", "r", "r_plus"]);
 
-    settings["providerMode"] = "SCRAPING";
-    const scrapingPolicy = await provider.getContentPolicy!(mockContext);
-    expect(scrapingPolicy.supportsAgeRating).toBe(false);
-    expect(scrapingPolicy.supportsAdultToggle).toBe(false);
-    expect(scrapingPolicy.unsupportedReason).toBeTruthy();
-
-    const scrapingFilters = await provider.getFilters!(mockContext);
-    expect(scrapingFilters[0].isAvailable).toBe(false);
-    expect(scrapingFilters[0].unavailableReason).toBeTruthy();
-    delete settings["providerMode"];
+    const filters = await provider.getFilters!(mockContext);
+    expect(filters[0].isAvailable).toBe(true);
   });
 
   it("applies maxRating and allowAdult (rx) filters in GraphQL search", async () => {

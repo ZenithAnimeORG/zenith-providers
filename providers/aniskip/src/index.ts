@@ -1,6 +1,6 @@
-import { defineProvider } from "@zenith/sdk/provider";
-import type { MediaRef, ProviderContext, SkipInterval } from "@zenith/sdk";
-import "@zenith/sdk/dispatcher";
+import { defineProvider } from "@zenith-anime/sdk/provider";
+import type { MediaRef, ProviderContext, SkipInterval } from "@zenith-anime/sdk";
+import "@zenith-anime/sdk/dispatcher";
 
 export function extractMalId(mediaRef: MediaRef): number | null {
   const candidate =

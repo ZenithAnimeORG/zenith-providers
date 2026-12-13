@@ -12,7 +12,7 @@
     "SCRAPING"
   ],
   "homepage": "https://anitype.site",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "capabilities": [
     "MEDIA_SOURCE",
     "SKIP_TIMINGS"

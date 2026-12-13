@@ -9,7 +9,7 @@
   "description": "Импорт закладок и списков из CSV экспорта Anixart",
   "author": "Anixart",
   "homepage": "https://anixart.tv",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "capabilities": [
     "IMPORT"
   ],

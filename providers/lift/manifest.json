@@ -9,7 +9,7 @@
   "description": "Мульти-аудио стримы, прямые HLS-потоки и оригинальные субтитры",
   "author": "Zenith Community",
   "homepage": "https://lift.to",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "capabilities": [
     "MEDIA_SOURCE",
     "SUBTITLES",

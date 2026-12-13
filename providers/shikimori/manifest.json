@@ -9,11 +9,10 @@
   "description": "Comprehensive anime catalog, descriptions, posters and watch status tracking",
   "author": "Zenith Community",
   "supportedModes": [
-    "API",
-    "SCRAPING"
+    "API"
   ],
   "homepage": "https://shikimori.one",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "capabilities": [
     "CATALOG",
     "TRACKER",

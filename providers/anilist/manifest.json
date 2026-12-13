@@ -9,7 +9,7 @@
   "description": "Международный каталог аниме, рейтинги, тренды и трекинг через AniList GraphQL",
   "author": "Zenith Community",
   "homepage": "https://anilist.co",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "capabilities": [
     "CATALOG",
     "TRACKER",

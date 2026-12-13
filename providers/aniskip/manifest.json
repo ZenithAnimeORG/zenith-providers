@@ -9,7 +9,7 @@
   "description": "Автоматический пропуск опенингов и эндингов через базу AniSkip",
   "author": "AniSkip",
   "homepage": "https://aniskip.com",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "capabilities": [
     "SKIP_TIMINGS"
   ],

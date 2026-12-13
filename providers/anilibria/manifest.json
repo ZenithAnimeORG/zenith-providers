@@ -9,11 +9,10 @@
   "description": "Официальные релизы, стриминг и торренты от команды AniLibria",
   "author": "AniLibria Team",
   "supportedModes": [
-    "API",
-    "SCRAPING"
+    "API"
   ],
   "homepage": "https://anilibria.top",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "capabilities": [
     "CATALOG",
     "MEDIA_SOURCE",
@@ -23,9 +22,8 @@
   "hosts": [
     "anilibria.top",
     "*.anilibria.top",
-    "api.anilibria.tv",
-    "anilibria.tv",
-    "*.anilibria.tv",
+    "aniliberty.top",
+    "*.aniliberty.top",
     "cache.libria.fun",
     "libria.fun",
     "*.libria.fun"

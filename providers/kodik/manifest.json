@@ -14,7 +14,7 @@
     "SCRAPING"
   ],
   "homepage": "https://kodik.info",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "capabilities": [
     "MEDIA_SOURCE",
     "STREAM_EXTRACTOR",

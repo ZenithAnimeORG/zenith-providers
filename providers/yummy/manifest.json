@@ -14,7 +14,7 @@
     "SCRAPING"
   ],
   "homepage": "https://yummyanime.tv",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "capabilities": [
     "CATALOG",
     "MEDIA_SOURCE",

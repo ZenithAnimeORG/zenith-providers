@@ -9,7 +9,7 @@
   "description": "Крупнейший русскоязычный торрент-трекер с верифицированными раздачами",
   "author": "RuTracker Community",
   "homepage": "https://rutracker.org",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "capabilities": [
     "TORRENT_SOURCE"
   ],

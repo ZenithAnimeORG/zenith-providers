@@ -13,7 +13,7 @@
     "SCRAPING"
   ],
   "homepage": "https://hdrezka.me",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "capabilities": [
     "MEDIA_SOURCE",
     "POSTER_SOURCE"

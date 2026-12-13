@@ -9,7 +9,7 @@
   "description": "Официальный балансер озвучек, субтитров, оригинальных дорожек и логотипов студий",
   "author": "Zenith",
   "homepage": "https://github.com/ZenithAnimeORG/zenith-providers",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "capabilities": [
     "BALANCER"
   ],

@@ -9,7 +9,7 @@
   "description": "Крупнейший мировой торрент-трекер аниме и японского медиа",
   "author": "Nyaa Community",
   "homepage": "https://nyaa.si",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "capabilities": [
     "TORRENT_SOURCE"
   ],

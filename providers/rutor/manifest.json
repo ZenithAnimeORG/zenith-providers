@@ -9,7 +9,7 @@
   "description": "Открытый русскоязычный торрент-трекер без регистрации",
   "author": "RuTor Community",
   "homepage": "https://rutor.info",
-  "icon": "icon.png",
+  "icon": "icon.svg",
   "capabilities": [
     "TORRENT_SOURCE"
   ],

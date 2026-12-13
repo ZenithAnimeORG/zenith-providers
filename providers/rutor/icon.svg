@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="rt_gold" gradientUnits="userSpaceOnUse" x1="20" y1="20" x2="236" y2="236">
+      <stop offset="0%" stop-color="#FFE082"/>
+      <stop offset="100%" stop-color="#F57F17"/>
+    </linearGradient>
+    <linearGradient id="rt_red" gradientUnits="userSpaceOnUse" x1="40" y1="40" x2="216" y2="216">
+      <stop offset="0%" stop-color="#FF5252"/>
+      <stop offset="100%" stop-color="#B71C1C"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#rt_gold)" d="M 116.67,30.23 Q 128.00,22.00 139.33,30.23 L 225.09,92.54 Q 236.42,100.77 232.09,114.09 L 199.33,214.91 Q 195.01,228.23 181.01,228.23 L 74.99,228.23 Q 60.99,228.23 56.67,214.91 L 23.91,114.09 Q 19.58,100.77 30.91,92.54 Z"/>
+  <path fill="url(#rt_red)" d="M 121.53,50.70 Q 128.00,46.00 134.47,50.70 L 207.12,103.49 Q 213.60,108.19 211.12,115.80 L 183.37,201.20 Q 180.90,208.81 172.90,208.81 L 83.10,208.81 Q 75.10,208.81 72.63,201.20 L 44.88,115.80 Q 42.40,108.19 48.88,103.49 Z"/>
+  <path fill="url(#rt_gold)" d="M 128.00,82.00 L 141.52,119.39 L 181.26,120.70 L 149.87,145.11 L 160.92,183.30 L 128.00,161.00 L 95.08,183.30 L 106.13,145.11 L 74.74,120.70 L 114.48,119.39 Z"/>
+</svg>

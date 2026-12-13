@@ -1,0 +1,1948 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zenith Providers Store</title>
+  <meta name="description" content="Official Zenith media providers repository. Browse plugins, connect the catalog to Zenith, or download individual .zpk packages." />
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="alternate" type="application/json" href="./index.json" title="Zenith Provider Catalog Index" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Unbounded:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --radius-control: 10px;
+      --radius-pill: 7px;
+      --radius-surface: 16px;
+      --dur-ui: 160ms;
+      --ease-ui: cubic-bezier(0.2, 0, 0, 1);
+      --font-display: "Unbounded", system-ui, -apple-system, sans-serif;
+      --font-body: "Golos Text", system-ui, -apple-system, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      --canvas: #080808;
+      --surface: #141414;
+      --surface-elevated: #1c1c1c;
+      --surface-hover: #222222;
+      --border: #2a2a2a;
+      --border-strong: #3d3d3d;
+      --ink: #f5f5f5;
+      --muted: #b3b3b3;
+      --accent: #72ff30;
+      --accent-hover: #86ff4d;
+      --accent-ink: #72ff30;
+      --accent-on: #000000;
+      --accent-soft: rgba(114, 255, 48, 0.12);
+      --emerald: #34d399;
+      --hero-grad-start: #72ff30;
+      --hero-grad-end: #34d399;
+      --danger: #ff5c5c;
+      --danger-soft: rgba(255, 92, 92, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --backdrop: rgba(0, 0, 0, 0.72);
+    }
+
+    html[data-theme="light"] {
+      --canvas: #f6f6f3;
+      --surface: #ffffff;
+      --surface-elevated: #f0f0eb;
+      --surface-hover: #e9e9e2;
+      --border: #dcdcd6;
+      --border-strong: #c4c4bc;
+      --ink: #111111;
+      --muted: #4a4a4a;
+      --accent: #72ff30;
+      --accent-hover: #62eb22;
+      --accent-ink: #096828;
+      --accent-on: #000000;
+      --accent-soft: rgba(9, 104, 40, 0.10);
+      --emerald: #059669;
+      --hero-grad-start: #149e2f;
+      --hero-grad-end: #059669;
+      --danger: #b91c1c;
+      --danger-soft: rgba(185, 28, 28, 0.10);
+      --warn: #b45309;
+      --warn-soft: rgba(180, 83, 9, 0.10);
+      --backdrop: rgba(17, 17, 17, 0.48);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    html {
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--canvas);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+    }
+
+    button, input, a {
+      font: inherit;
+      color: inherit;
+    }
+
+    a[href], button, summary, select, label[for], [role="button"] {
+      cursor: pointer;
+    }
+
+    :disabled, [aria-disabled="true"] {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent-ink);
+      outline-offset: 2px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: color-mix(in srgb, var(--canvas) 88%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 2px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      gap: 2px;
+    }
+
+    .segmented button {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 13px;
+      transition: background var(--dur-ui) var(--ease-ui), color var(--dur-ui) var(--ease-ui);
+    }
+
+    .segmented button[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--canvas);
+    }
+
+    .segmented button:hover:not([aria-pressed="true"]) {
+      color: var(--ink);
+      background: var(--surface-hover);
+    }
+
+    .ui-icon-btn {
+      width: 44px;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      transition: background var(--dur-ui) var(--ease-ui), border-color var(--dur-ui) var(--ease-ui), transform var(--dur-ui) var(--ease-ui);
+    }
+
+    .ui-icon-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .ui-icon-btn:active {
+      transform: translateY(1px);
+    }
+
+    .ui-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 600;
+      font-size: 14px;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background var(--dur-ui) var(--ease-ui), border-color var(--dur-ui) var(--ease-ui), transform var(--dur-ui) var(--ease-ui);
+    }
+
+    .ui-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .ui-btn:active {
+      transform: translateY(1px);
+    }
+
+    .ui-btn-primary {
+      background: var(--accent);
+      color: var(--accent-on);
+      border-color: transparent;
+    }
+
+    .ui-btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: transparent;
+    }
+
+    .ui-btn-sm {
+      min-height: 44px;
+      padding: 0 14px;
+      font-size: 13px;
+    }
+
+    /* Main */
+    main {
+      flex: 1;
+      padding: 32px 0 64px;
+    }
+
+    /* Hero / Repository Card */
+    .repo-hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-surface);
+      padding: 28px;
+      margin-bottom: 24px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .repo-hero-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .repo-logo {
+      width: 64px;
+      height: 64px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .repo-meta-text {
+      min-width: 0;
+    }
+
+    .repo-title {
+      margin: 0 0 8px;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(22px, 3.2vw, 32px);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+
+    .repo-title-accent {
+      background: linear-gradient(90deg, var(--hero-grad-start), var(--hero-grad-end));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .repo-desc {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 15px;
+      max-width: 62ch;
+    }
+
+    .repo-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .repo-stat-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent-ink);
+      display: inline-block;
+    }
+
+    .repo-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 240px;
+    }
+
+    .repo-url-bar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 6px 6px 14px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border);
+      background: var(--canvas);
+      min-width: 0;
+    }
+
+    .repo-url-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+
+    .repo-url-value {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* Filter Bar */
+    .filter-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .search-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .search-label {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+      display: inline-block;
+    }
+
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 14px;
+      color: var(--muted);
+      pointer-events: none;
+      display: flex;
+    }
+
+    .search-input {
+      width: 100%;
+      min-height: 46px;
+      padding: 0 48px 0 42px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 15px;
+      transition: border-color var(--dur-ui) var(--ease-ui), background var(--dur-ui) var(--ease-ui);
+    }
+
+    .search-input::placeholder {
+      color: var(--muted);
+    }
+
+    .search-input:focus-visible {
+      outline: 2px solid var(--accent-ink);
+      outline-offset: 2px;
+      border-color: var(--accent-ink);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 1px;
+      width: 44px;
+      height: 44px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .search-clear:hover {
+      background: var(--surface-hover);
+      color: var(--ink);
+    }
+
+    .search-clear[hidden] {
+      display: none;
+    }
+
+    .chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background var(--dur-ui) var(--ease-ui), border-color var(--dur-ui) var(--ease-ui), color var(--dur-ui) var(--ease-ui), transform var(--dur-ui) var(--ease-ui);
+    }
+
+    .chip:active {
+      transform: translateY(1px);
+    }
+
+    .chip:hover {
+      background: var(--surface-hover);
+      color: var(--ink);
+    }
+
+    .chip[aria-pressed="true"] {
+      background: var(--accent-soft);
+      border-color: var(--accent-ink);
+      color: var(--accent-ink);
+    }
+
+    .chip-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      opacity: 0.8;
+    }
+
+    /* Section Header */
+    .catalog-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Plugin Grid: 3-state fluid reflow (1 col -> 2 col -> 3 col) */
+    .plugin-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    @media (min-width: 680px) {
+      .plugin-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 1040px) {
+      .plugin-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .loading-status {
+      margin: 0 0 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .plugin-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-surface);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+      transition: border-color var(--dur-ui) var(--ease-ui), background var(--dur-ui) var(--ease-ui);
+    }
+
+    .plugin-card:hover {
+      border-color: var(--border-strong);
+      background: color-mix(in srgb, var(--surface) 80%, var(--surface-elevated));
+    }
+
+    .plugin-card-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      border-radius: var(--radius-control);
+    }
+
+    .plugin-icon-wrap {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      padding: 6px;
+    }
+
+    .plugin-icon-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .plugin-icon-fallback {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 18px;
+      color: var(--accent-ink);
+    }
+
+    .plugin-head-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .plugin-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .plugin-name {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .plugin-sub {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .plugin-desc {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      flex: 1;
+    }
+
+    .pills-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .pill-accent {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent-ink) 35%, transparent);
+      color: var(--accent-ink);
+    }
+
+    .pill-nsfw {
+      background: var(--danger-soft);
+      border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+      color: var(--danger);
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    .pill-lang {
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      font-size: 10px;
+    }
+
+    .plugin-card-footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .plugin-card-footer .ui-btn {
+      flex: 1;
+    }
+
+    /* States */
+    .state-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-surface);
+      padding: 48px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .state-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .state-desc {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      max-width: 46ch;
+    }
+
+    .skeleton-card {
+      height: 210px;
+      border-radius: var(--radius-surface);
+      border: 1px solid var(--border);
+      background: linear-gradient(90deg, var(--surface) 25%, var(--surface-elevated) 50%, var(--surface) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite linear;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Modal */
+    dialog.plugin-modal {
+      width: min(680px, calc(100vw - 24px));
+      max-height: calc(100vh - 32px);
+      padding: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-surface);
+      background: var(--surface);
+      color: var(--ink);
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    }
+
+    dialog.plugin-modal::backdrop {
+      background: var(--backdrop);
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-shell {
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 32px);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 20px 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-header-main {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .modal-body {
+      padding: 20px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .modal-section-title {
+      margin: 0 0 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .modal-desc {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--ink);
+    }
+
+    .list-clean {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 14px;
+    }
+
+    .list-clean li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .list-marker-pro {
+      color: var(--accent-ink);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .list-marker-con {
+      color: var(--warn);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .list-marker-hi {
+      color: var(--emerald);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .pros-cons-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+
+    .info-panel {
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+      padding: 14px;
+    }
+
+    .artifact-box {
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .artifact-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      min-width: 0;
+    }
+
+    .artifact-hash {
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .modal-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 16px 22px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .modal-footer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 1;
+      justify-content: flex-end;
+    }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .footer-links a {
+      text-decoration: none;
+      color: var(--muted);
+    }
+
+    .footer-links a:hover {
+      color: var(--ink);
+      text-decoration: underline;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--ink);
+      color: var(--canvas);
+      padding: 10px 18px;
+      border-radius: var(--radius-control);
+      font-size: 14px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 60;
+      transition: opacity var(--dur-ui) var(--ease-ui), transform var(--dur-ui) var(--ease-ui);
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 780px) {
+      .repo-hero {
+        grid-template-columns: 1fr;
+        padding: 20px;
+        gap: 18px;
+      }
+
+      .repo-actions {
+        min-width: 0;
+      }
+
+      main {
+        padding: 20px 0 48px;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .site-header {
+        position: static;
+      }
+
+      .header-cta {
+        display: none;
+      }
+
+      .repo-hero-head {
+        gap: 14px;
+      }
+
+      .repo-logo {
+        width: 52px;
+        height: 52px;
+      }
+
+      .repo-url-bar {
+        flex-wrap: wrap;
+        padding: 10px 12px;
+      }
+
+      .repo-url-value {
+        flex-basis: 100%;
+        order: 3;
+      }
+
+      .repo-url-bar .ui-btn-sm {
+        margin-left: auto;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./" aria-label="Zenith Providers">
+        <img class="brand-icon" id="header-icon" src="./icon.png" alt="Zenith" width="36" height="36" fetchpriority="high" />
+        <div class="brand-text">
+          <span class="brand-title">ZENITH PROVIDERS</span>
+          <span class="brand-sub" id="header-sub">index.json storefront</span>
+        </div>
+      </a>
+
+      <div class="header-controls">
+        <div class="segmented" role="group" aria-label="Language">
+          <button type="button" id="lang-ru" aria-pressed="true">RU</button>
+          <button type="button" id="lang-en" aria-pressed="false">EN</button>
+        </div>
+
+        <button type="button" class="ui-icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme">
+          <svg id="theme-icon-sun" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="theme-icon-moon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+
+        <a class="ui-btn ui-btn-primary header-cta" id="header-open-zenith" href="#">
+          <span data-i18n="openInZenith">Открыть в Zenith</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="repo-hero" aria-label="Repository overview">
+      <div class="repo-hero-head">
+        <img class="repo-logo" id="repo-logo" src="./icon.png" alt="Repository icon" width="64" height="64" fetchpriority="high" />
+        <div class="repo-meta-text">
+          <h1 class="repo-title" id="repo-title">Zenith <span class="repo-title-accent">Providers</span></h1>
+          <p class="repo-desc" id="repo-desc" data-i18n="loadingDesc">Загрузка каталога провайдеров...</p>
+          <div class="repo-stats">
+            <span class="repo-stat-dot"><span class="status-dot"></span><span id="repo-count">--</span></span>
+            <span id="repo-schema-ver">schema v2</span>
+            <span>.zpk QuickJS</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="repo-actions">
+        <a class="ui-btn ui-btn-primary" id="hero-open-zenith" href="#">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14M5 12h14"></path>
+          </svg>
+          <span data-i18n="addRepoToZenith">Добавить в Zenith</span>
+        </a>
+        <button type="button" class="ui-btn" id="copy-repo-btn">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+          </svg>
+          <span data-i18n="copyRepoUrl">Скопировать ссылку</span>
+        </button>
+      </div>
+
+      <div class="repo-url-bar">
+        <span class="repo-url-label">INDEX</span>
+        <code class="repo-url-value" id="repo-url-display">./index.json</code>
+        <button type="button" class="ui-btn ui-btn-sm" id="copy-url-inline" data-i18n="copyShort">Копировать</button>
+      </div>
+    </section>
+
+    <section class="filter-bar" aria-label="Search and filter plugins">
+      <div class="search-field">
+        <label class="search-label" for="search-input" data-i18n="searchLabel">Поиск по каталогу</label>
+        <div class="search-row">
+          <div class="search-wrap">
+            <span class="search-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.3-4.3"></path>
+              </svg>
+            </span>
+            <input
+              type="search"
+              id="search-input"
+              class="search-input"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Название, описание или ID плагина..."
+            />
+            <button type="button" class="search-clear" id="search-clear" aria-label="Clear search" hidden>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 6 6 18M6 6l12 12"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="chips-row" id="filter-chips" role="group" aria-label="Category filters"></div>
+    </section>
+
+    <div class="catalog-meta-row">
+      <span id="results-counter">01 / CATALOG</span>
+      <span id="results-shown"></span>
+    </div>
+
+    <section id="catalog-root" aria-live="polite" aria-busy="true">
+      <p class="loading-status" data-i18n="loadingDesc">Загрузка каталога провайдеров...</p>
+      <div class="plugin-grid" id="loading-grid" aria-hidden="true">
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span data-i18n="footerNote">Совместимо с Zenith Provider Store. Прямой JSON-индекс доступен по ./index.json.</span>
+      <nav class="footer-links" aria-label="Repository links">
+        <a href="./index.json" target="_blank" rel="noopener">index.json</a>
+        <a href="https://github.com/zenithanimeorg/zenith-providers" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/zenithanimeorg/zenith-providers/releases" target="_blank" rel="noopener">Releases (.zpk)</a>
+      </nav>
+    </div>
+  </footer>
+
+  <dialog class="plugin-modal" id="plugin-modal" aria-labelledby="modal-title">
+    <div class="modal-shell">
+      <div class="modal-header">
+        <div class="modal-header-main">
+          <div class="plugin-icon-wrap" id="modal-icon"></div>
+          <div class="plugin-head-info">
+            <div class="plugin-name-row">
+              <h2 class="plugin-name" id="modal-title"></h2>
+              <span class="pill pill-nsfw" id="modal-nsfw" hidden>18+</span>
+            </div>
+            <div class="plugin-sub" id="modal-sub"></div>
+          </div>
+        </div>
+        <button type="button" class="ui-icon-btn" id="modal-close" aria-label="Close">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body" id="modal-body"></div>
+
+      <div class="modal-footer">
+        <a class="ui-btn ui-btn-sm" id="modal-homepage" href="#" target="_blank" rel="noopener" hidden>
+          <span data-i18n="homepage">Сайт</span>
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <line x1="10" x2="21" y1="14" y2="3"></line>
+          </svg>
+        </a>
+        <div class="modal-footer-actions">
+          <button type="button" class="ui-btn ui-btn-sm" id="modal-copy-zpk" data-i18n="copyZpkUrl">Копировать .zpk URL</button>
+          <a class="ui-btn ui-btn-primary ui-btn-sm" id="modal-download-zpk" href="#" download>
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" x2="12" y1="15" y2="3"></line>
+            </svg>
+            <span data-i18n="downloadZpk">Скачать .zpk</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const INDEX_URL = new URL('./index.json', window.location.href).toString();
+      const DEEP_LINK_URL = 'zenith://repo/add?url=' + encodeURIComponent(INDEX_URL);
+
+      const I18N = {
+        ru: {
+          openInZenith: 'Открыть в Zenith',
+          addRepoToZenith: 'Добавить в Zenith',
+          copyRepoUrl: 'Скопировать ссылку',
+          copyShort: 'Копировать',
+          loadingDesc: 'Загрузка каталога провайдеров...',
+          searchLabel: 'Поиск по каталогу',
+          searchPlaceholder: 'Название, описание или ID плагина...',
+          footerNote: 'Совместимо с Zenith Provider Store. Прямой JSON-индекс доступен по ./index.json.',
+          pluginsCount: (n) => `${n} плагинов`,
+          shownCount: (shown, total) => `Показано ${shown} из ${total}`,
+          details: 'Подробнее',
+          downloadZpk: 'Скачать .zpk',
+          copyZpkUrl: 'Ссылка на .zpk',
+          copySha: 'Копировать SHA-256',
+          homepage: 'Сайт',
+          noDescription: 'Описание отсутствует.',
+          copiedRepo: 'Ссылка на репозиторий скопирована',
+          copiedZpk: 'Прямая ссылка на .zpk скопирована',
+          copiedSha: 'SHA-256 скопирован',
+          emptyTitle: 'Ничего не найдено',
+          emptyDesc: 'Попробуйте изменить поисковый запрос или выбрать другую категорию.',
+          resetFilters: 'Сбросить фильтры',
+          errorTitle: 'Не удалось загрузить каталог',
+          errorDesc: 'Проверьте подключение к сети или откройте index.json напрямую.',
+          retry: 'Повторить',
+          secCapabilities: 'Возможности',
+          secBadges: 'Особенности',
+          secHighlights: 'Главное',
+          secPros: 'Плюсы',
+          secCons: 'Минусы',
+          secArtifact: 'Пакет .zpk',
+          secLanguages: 'Языки и режим работы',
+          noArtifact: 'Артефакт .zpk недоступен',
+          filters: {
+            ALL: 'Все',
+            MEDIA: 'Видео',
+            CATALOG: 'Каталоги',
+            TORRENTS: 'Торренты',
+            POSTERS: 'Постеры',
+            SUBTITLES: 'Субтитры',
+            TIMECODES: 'Таймкоды',
+            IMPORT: 'Импорт',
+          },
+          caps: {
+            CATALOG: 'Каталог',
+            MEDIA_SOURCE: 'Видео',
+            STREAM_EXTRACTOR: 'Экстрактор',
+            TORRENT_SOURCE: 'Торренты',
+            TRACKER: 'Трекер',
+            POSTER_SOURCE: 'Постеры',
+            SUBTITLES: 'Субтитры',
+            SKIP_TIMINGS: 'Таймкоды',
+            IMPORT: 'Импорт',
+            BALANCER: 'Балансер',
+          },
+          badges: {
+            NO_ADS: 'Без рекламы',
+            FAST_ONGOING: 'Быстрые онгоинги',
+            TORRENT_STREAM: 'Торрент-стрим',
+            UHD_4K: '4K UHD',
+            MULTI_SUBS: 'Много субтитров',
+            ORIGINAL_AUDIO: 'Оригинал',
+            EXCLUSIVE_DUB: 'Эксклюзивная озвучка',
+            LOSSLESS_AUDIO: 'Lossless аудио',
+          },
+        },
+        en: {
+          openInZenith: 'Open in Zenith',
+          addRepoToZenith: 'Add to Zenith',
+          copyRepoUrl: 'Copy repo URL',
+          copyShort: 'Copy',
+          loadingDesc: 'Loading provider catalog...',
+          searchLabel: 'Search catalog',
+          searchPlaceholder: 'Plugin name, description, or ID...',
+          footerNote: 'Compatible with Zenith Provider Store. Raw JSON index is served at ./index.json.',
+          pluginsCount: (n) => `${n} plugins`,
+          shownCount: (shown, total) => `Showing ${shown} of ${total}`,
+          details: 'Details',
+          downloadZpk: 'Download .zpk',
+          copyZpkUrl: 'Copy .zpk URL',
+          copySha: 'Copy SHA-256',
+          homepage: 'Website',
+          noDescription: 'No description provided.',
+          copiedRepo: 'Repository URL copied',
+          copiedZpk: 'Direct .zpk link copied',
+          copiedSha: 'SHA-256 copied',
+          emptyTitle: 'No matching plugins',
+          emptyDesc: 'Try adjusting your search query or selecting another category.',
+          resetFilters: 'Reset filters',
+          errorTitle: 'Failed to load catalog',
+          errorDesc: 'Check your network connection or open index.json directly.',
+          retry: 'Retry',
+          secCapabilities: 'Capabilities',
+          secBadges: 'Highlights & Tags',
+          secHighlights: 'Key features',
+          secPros: 'Pros',
+          secCons: 'Cons',
+          secArtifact: '.zpk Package',
+          secLanguages: 'Languages & Modes',
+          noArtifact: '.zpk artifact unavailable',
+          filters: {
+            ALL: 'All',
+            MEDIA: 'Media',
+            CATALOG: 'Catalogs',
+            TORRENTS: 'Torrents',
+            POSTERS: 'Posters',
+            SUBTITLES: 'Subtitles',
+            TIMECODES: 'Skip timings',
+            IMPORT: 'Import',
+          },
+          caps: {
+            CATALOG: 'Catalog',
+            MEDIA_SOURCE: 'Media',
+            STREAM_EXTRACTOR: 'Extractor',
+            TORRENT_SOURCE: 'Torrents',
+            TRACKER: 'Tracker',
+            POSTER_SOURCE: 'Posters',
+            SUBTITLES: 'Subtitles',
+            SKIP_TIMINGS: 'Skip timings',
+            IMPORT: 'Import',
+            BALANCER: 'Balancer',
+          },
+          badges: {
+            NO_ADS: 'No ads',
+            FAST_ONGOING: 'Fast ongoings',
+            TORRENT_STREAM: 'Torrent stream',
+            UHD_4K: '4K UHD',
+            MULTI_SUBS: 'Multi subtitles',
+            ORIGINAL_AUDIO: 'Original audio',
+            EXCLUSIVE_DUB: 'Exclusive dub',
+            LOSSLESS_AUDIO: 'Lossless audio',
+          },
+        },
+      };
+
+      const FILTERS = [
+        { id: 'ALL', match: () => true },
+        { id: 'MEDIA', match: (c) => c.includes('MEDIA_SOURCE') || c.includes('STREAM_EXTRACTOR') || c.includes('BALANCER') },
+        { id: 'CATALOG', match: (c) => c.includes('CATALOG') },
+        { id: 'TORRENTS', match: (c) => c.includes('TORRENT_SOURCE') || c.includes('TRACKER') },
+        { id: 'POSTERS', match: (c) => c.includes('POSTER_SOURCE') },
+        { id: 'SUBTITLES', match: (c) => c.includes('SUBTITLES') },
+        { id: 'TIMECODES', match: (c) => c.includes('SKIP_TIMINGS') },
+        { id: 'IMPORT', match: (c) => c.includes('IMPORT') },
+      ];
+
+      const state = {
+        lang: detectLang(),
+        theme: detectTheme(),
+        catalog: null,
+        error: null,
+        query: '',
+        filter: 'ALL',
+        activePluginId: null,
+      };
+
+      let toastTimer = null;
+
+      function detectLang() {
+        const saved = localStorage.getItem('zenith_store_lang');
+        if (saved === 'ru' || saved === 'en') return saved;
+        return (navigator.language || '').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+      }
+
+      function detectTheme() {
+        const saved = localStorage.getItem('zenith_store_theme');
+        if (saved === 'dark' || saved === 'light') return saved;
+        return 'dark';
+      }
+
+      function t() {
+        return I18N[state.lang];
+      }
+
+      function resolveAssetUrl(raw) {
+        if (!raw) return null;
+        if (/^https?:\/\//i.test(raw)) return raw;
+        return new URL(raw.replace(/^\//, ''), INDEX_URL).toString();
+      }
+
+      function resolveIconUrls(raw) {
+        if (!raw) return { primary: null, fallback: null };
+        const abs = resolveAssetUrl(raw);
+        const localIconMatch = String(raw).match(/\/(icons\/[^/?#]+|icon\.(?:png|svg|webp|ico))(?=[?#]|$)/i);
+        if (localIconMatch) {
+          const localUrl = new URL('./' + localIconMatch[1], INDEX_URL).toString();
+          if (localUrl !== abs) {
+            return { primary: localUrl, fallback: abs };
+          }
+        }
+        return { primary: abs, fallback: null };
+      }
+
+      function getArtifact(entry) {
+        return entry.artifact || entry.androidArtifact || entry.desktopArtifact || null;
+      }
+
+      function getLocalized(entry, field) {
+        const loc = entry.i18n && entry.i18n[state.lang];
+        if (loc && loc[field] != null && (!Array.isArray(loc[field]) || loc[field].length > 0)) {
+          return loc[field];
+        }
+        return entry[field];
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message) {
+        const el = document.getElementById('toast');
+        el.textContent = message;
+        el.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('visible'), 2200);
+      }
+
+      async function copyText(text, successMsg) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(successMsg);
+        } catch {
+          const area = document.createElement('textarea');
+          area.value = text;
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand('copy');
+          document.body.removeChild(area);
+          showToast(successMsg);
+        }
+      }
+
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', state.theme);
+        const sun = document.getElementById('theme-icon-sun');
+        const moon = document.getElementById('theme-icon-moon');
+        sun.toggleAttribute('hidden', state.theme !== 'dark');
+        moon.toggleAttribute('hidden', state.theme === 'dark');
+      }
+
+      function applyStaticI18n() {
+        document.documentElement.lang = state.lang;
+        document.getElementById('lang-ru').setAttribute('aria-pressed', String(state.lang === 'ru'));
+        document.getElementById('lang-en').setAttribute('aria-pressed', String(state.lang === 'en'));
+
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          if (typeof t()[key] === 'string') {
+            el.textContent = t()[key];
+          }
+        });
+
+        document.getElementById('search-input').placeholder = t().searchPlaceholder;
+      }
+
+      function renderHero() {
+        const c = state.catalog;
+        if (!c) return;
+
+        const titleEl = document.getElementById('repo-title');
+        const parts = (c.name || 'Zenith Providers').split(' ');
+        if (parts.length > 1) {
+          const last = parts.pop();
+          titleEl.innerHTML = `${escapeHtml(parts.join(' '))} <span class="repo-title-accent">${escapeHtml(last)}</span>`;
+        } else {
+          titleEl.textContent = c.name || 'Zenith Providers';
+        }
+
+        document.title = `${c.name || 'Zenith Providers'} | Store`;
+        const defaultRuDesc = 'Официальный репозиторий плагинов сообщества Zenith';
+        const repoDesc =
+          state.lang === 'en' && c.description === defaultRuDesc
+            ? 'Official Zenith community plugins repository.'
+            : (c.description || '');
+        document.getElementById('repo-desc').textContent = repoDesc;
+        document.getElementById('repo-count').textContent = t().pluginsCount((c.providers || []).length);
+        document.getElementById('repo-schema-ver').textContent = `schema v${c.version || 2}`;
+
+        if (c.icon) {
+          const { primary } = resolveIconUrls(c.icon);
+          document.getElementById('repo-logo').src = primary;
+          document.getElementById('header-icon').src = primary;
+        }
+      }
+
+      function renderFilters() {
+        const container = document.getElementById('filter-chips');
+        const providers = (state.catalog && state.catalog.providers) || [];
+
+        container.innerHTML = FILTERS.map((f) => {
+          const count = providers.filter((p) => f.match(p.capabilities || [])).length;
+          if (f.id !== 'ALL' && count === 0) return '';
+          const active = state.filter === f.id;
+          return `
+            <button type="button" class="chip" data-filter="${f.id}" aria-pressed="${active}">
+              <span>${escapeHtml(t().filters[f.id])}</span>
+              <span class="chip-count">${count}</span>
+            </button>
+          `;
+        }).join('');
+
+        container.querySelectorAll('.chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.filter = btn.getAttribute('data-filter');
+            renderFilters();
+            renderCatalog();
+          });
+        });
+      }
+
+      function getFilteredProviders() {
+        const providers = (state.catalog && state.catalog.providers) || [];
+        const filterObj = FILTERS.find((f) => f.id === state.filter) || FILTERS[0];
+        const q = state.query.trim().toLowerCase();
+
+        return providers.filter((p) => {
+          if (!filterObj.match(p.capabilities || [])) return false;
+          if (!q) return true;
+          const locName = (getLocalized(p, 'name') || '').toLowerCase();
+          const locDesc = (getLocalized(p, 'description') || '').toLowerCase();
+          const rawName = (p.name || '').toLowerCase();
+          const rawDesc = (p.description || '').toLowerCase();
+          const id = (p.id || '').toLowerCase();
+          const author = (p.author || '').toLowerCase();
+          return (
+            locName.includes(q) ||
+            locDesc.includes(q) ||
+            rawName.includes(q) ||
+            rawDesc.includes(q) ||
+            id.includes(q) ||
+            author.includes(q)
+          );
+        });
+      }
+
+      function buildIconHtml(entry, size) {
+        const name = getLocalized(entry, 'name') || entry.name || entry.id || '?';
+        const initial = escapeHtml(name.trim().charAt(0).toUpperCase());
+        const { primary, fallback } = resolveIconUrls(entry.icon);
+        if (!primary) {
+          return `<span class="plugin-icon-fallback">${initial}</span>`;
+        }
+        const fallbackAttr = fallback ? ` data-fallback="${escapeHtml(fallback)}"` : '';
+        return `<img src="${escapeHtml(primary)}"${fallbackAttr} alt="${escapeHtml(name)}" width="${size}" height="${size}" loading="lazy" onerror="if(this.dataset.fallback){const f=this.dataset.fallback;delete this.dataset.fallback;this.src=f;}else{this.replaceWith(Object.assign(document.createElement('span'),{className:'plugin-icon-fallback',textContent:'${initial}'}));}" />`;
+      }
+
+      function renderCatalog() {
+        const root = document.getElementById('catalog-root');
+        const shownEl = document.getElementById('results-shown');
+
+        if (state.error) {
+          shownEl.textContent = '';
+          root.innerHTML = `
+            <div class="state-box">
+              <h2 class="state-title">${escapeHtml(t().errorTitle)}</h2>
+              <p class="state-desc">${escapeHtml(t().errorDesc)} (${escapeHtml(state.error)})</p>
+              <button type="button" class="ui-btn ui-btn-primary" id="retry-btn">${escapeHtml(t().retry)}</button>
+            </div>
+          `;
+          document.getElementById('retry-btn').addEventListener('click', loadCatalog);
+          return;
+        }
+
+        if (!state.catalog) return;
+
+        const all = state.catalog.providers || [];
+        const items = getFilteredProviders();
+        shownEl.textContent = t().shownCount(items.length, all.length);
+
+        if (items.length === 0) {
+          root.innerHTML = `
+            <div class="state-box">
+              <h2 class="state-title">${escapeHtml(t().emptyTitle)}</h2>
+              <p class="state-desc">${escapeHtml(t().emptyDesc)}</p>
+              <button type="button" class="ui-btn" id="reset-filters-btn">${escapeHtml(t().resetFilters)}</button>
+            </div>
+          `;
+          document.getElementById('reset-filters-btn').addEventListener('click', () => {
+            state.query = '';
+            state.filter = 'ALL';
+            document.getElementById('search-input').value = '';
+            document.getElementById('search-clear').hidden = true;
+            renderFilters();
+            renderCatalog();
+          });
+          return;
+        }
+
+        const grid = document.createElement('div');
+        grid.className = 'plugin-grid';
+
+        items.forEach((entry) => {
+          const name = getLocalized(entry, 'name') || entry.name || entry.id;
+          const desc = getLocalized(entry, 'description') || entry.description || t().noDescription;
+          const artifact = getArtifact(entry);
+          const zpkUrl = artifact && artifact.url ? resolveAssetUrl(artifact.url) : null;
+          const caps = (entry.capabilities || []).slice(0, 4);
+          const langs = (entry.targetLanguages || []).slice(0, 3);
+
+          const card = document.createElement('article');
+          card.className = 'plugin-card';
+          card.innerHTML = `
+            <button type="button" class="plugin-card-head" data-open="${escapeHtml(entry.id)}" aria-label="${escapeHtml(name)}">
+              <div class="plugin-icon-wrap">${buildIconHtml(entry, 36)}</div>
+              <div class="plugin-head-info">
+                <div class="plugin-name-row">
+                  <h3 class="plugin-name">${escapeHtml(name)}</h3>
+                  ${entry.isNsfw ? '<span class="pill pill-nsfw">18+</span>' : ''}
+                </div>
+                <div class="plugin-sub">v${escapeHtml(entry.version || '1.0.0')}${entry.author ? ' &middot; ' + escapeHtml(entry.author) : ''}</div>
+              </div>
+            </button>
+            <p class="plugin-desc">${escapeHtml(desc)}</p>
+            <div class="pills-row">
+              ${caps.map((c) => `<span class="pill">${escapeHtml(t().caps[c] || c)}</span>`).join('')}
+              ${langs.map((l) => `<span class="pill pill-lang">${escapeHtml(l)}</span>`).join('')}
+            </div>
+            <div class="plugin-card-footer">
+              <button type="button" class="ui-btn ui-btn-sm" data-open="${escapeHtml(entry.id)}">${escapeHtml(t().details)}</button>
+              ${
+                zpkUrl
+                  ? `<a class="ui-btn ui-btn-primary ui-btn-sm" href="${escapeHtml(zpkUrl)}" download="${escapeHtml(entry.id)}.zpk">
+                      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" x2="12" y1="15" y2="3"></line>
+                      </svg>
+                      <span>.zpk</span>
+                    </a>`
+                  : ''
+              }
+            </div>
+          `;
+
+          card.querySelectorAll('[data-open]').forEach((el) => {
+            el.addEventListener('click', () => openPluginModal(entry.id));
+          });
+
+          grid.appendChild(card);
+        });
+
+        root.innerHTML = '';
+        root.appendChild(grid);
+      }
+
+      function openPluginModal(pluginId) {
+        const providers = (state.catalog && state.catalog.providers) || [];
+        const entry = providers.find((p) => p.id === pluginId);
+        if (!entry) return;
+
+        state.activePluginId = pluginId;
+        const modal = document.getElementById('plugin-modal');
+        const name = getLocalized(entry, 'name') || entry.name || entry.id;
+        const desc = getLocalized(entry, 'description') || entry.description || t().noDescription;
+        const pros = getLocalized(entry, 'pros') || [];
+        const cons = getLocalized(entry, 'cons') || [];
+        const highlights = getLocalized(entry, 'highlights') || [];
+        const artifact = getArtifact(entry);
+        const zpkUrl = artifact && artifact.url ? resolveAssetUrl(artifact.url) : null;
+        const filename = zpkUrl ? zpkUrl.split('/').pop().split('?')[0] : `${entry.id}.zpk`;
+
+        document.getElementById('modal-icon').innerHTML = buildIconHtml(entry, 36);
+        document.getElementById('modal-title').textContent = name;
+        document.getElementById('modal-nsfw').hidden = !entry.isNsfw;
+        document.getElementById('modal-sub').textContent =
+          `id: ${entry.id}  |  v${entry.version || '1.0.0'}${entry.author ? '  |  ' + entry.author : ''}`;
+
+        const bodyParts = [];
+        bodyParts.push(`<p class="modal-desc">${escapeHtml(desc)}</p>`);
+
+        if ((entry.capabilities || []).length > 0) {
+          bodyParts.push(`
+            <div>
+              <h3 class="modal-section-title">${escapeHtml(t().secCapabilities)}</h3>
+              <div class="pills-row">
+                ${entry.capabilities.map((c) => `<span class="pill">${escapeHtml(t().caps[c] || c)}</span>`).join('')}
+              </div>
+            </div>
+          `);
+        }
+
+        if ((entry.badges || []).length > 0) {
+          bodyParts.push(`
+            <div>
+              <h3 class="modal-section-title">${escapeHtml(t().secBadges)}</h3>
+              <div class="pills-row">
+                ${entry.badges.map((b) => `<span class="pill pill-accent">${escapeHtml(t().badges[b] || b)}</span>`).join('')}
+              </div>
+            </div>
+          `);
+        }
+
+        if (highlights.length > 0) {
+          bodyParts.push(`
+            <div class="info-panel">
+              <h3 class="modal-section-title">${escapeHtml(t().secHighlights)}</h3>
+              <ul class="list-clean">
+                ${highlights.map((h) => `<li><span class="list-marker-hi">&rsaquo;</span><span>${escapeHtml(h)}</span></li>`).join('')}
+              </ul>
+            </div>
+          `);
+        }
+
+        if (pros.length > 0 || cons.length > 0) {
+          bodyParts.push(`
+            <div class="pros-cons-grid">
+              ${
+                pros.length > 0
+                  ? `<div class="info-panel">
+                      <h3 class="modal-section-title">${escapeHtml(t().secPros)}</h3>
+                      <ul class="list-clean">
+                        ${pros.map((p) => `<li><span class="list-marker-pro">+</span><span>${escapeHtml(p)}</span></li>`).join('')}
+                      </ul>
+                    </div>`
+                  : ''
+              }
+              ${
+                cons.length > 0
+                  ? `<div class="info-panel">
+                      <h3 class="modal-section-title">${escapeHtml(t().secCons)}</h3>
+                      <ul class="list-clean">
+                        ${cons.map((c) => `<li><span class="list-marker-con">!</span><span>${escapeHtml(c)}</span></li>`).join('')}
+                      </ul>
+                    </div>`
+                  : ''
+              }
+            </div>
+          `);
+        }
+
+        const langs = entry.targetLanguages || [];
+        const modes = entry.supportedModes || [];
+        if (langs.length > 0 || modes.length > 0) {
+          bodyParts.push(`
+            <div>
+              <h3 class="modal-section-title">${escapeHtml(t().secLanguages)}</h3>
+              <div class="pills-row">
+                ${langs.map((l) => `<span class="pill pill-lang">${escapeHtml(l)}</span>`).join('')}
+                ${modes.map((m) => `<span class="pill pill-lang">${escapeHtml(m)}</span>`).join('')}
+              </div>
+            </div>
+          `);
+        }
+
+        if (zpkUrl) {
+          bodyParts.push(`
+            <div class="artifact-box">
+              <h3 class="modal-section-title" style="margin:0">${escapeHtml(t().secArtifact)}</h3>
+              <div class="artifact-row">
+                <strong>${escapeHtml(filename)}</strong>
+              </div>
+              ${
+                artifact.sha256
+                  ? `<div class="artifact-row">
+                      <code class="artifact-hash" title="${escapeHtml(artifact.sha256)}">sha256: ${escapeHtml(artifact.sha256)}</code>
+                      <button type="button" class="ui-btn ui-btn-sm" id="modal-copy-sha">${escapeHtml(t().copyShort)}</button>
+                    </div>`
+                  : ''
+              }
+            </div>
+          `);
+        } else {
+          bodyParts.push(`<p class="modal-desc" style="color:var(--muted)">${escapeHtml(t().noArtifact)}</p>`);
+        }
+
+        document.getElementById('modal-body').innerHTML = bodyParts.join('');
+
+        const copyShaBtn = document.getElementById('modal-copy-sha');
+        if (copyShaBtn && artifact && artifact.sha256) {
+          copyShaBtn.addEventListener('click', () => copyText(artifact.sha256, t().copiedSha));
+        }
+
+        const hpBtn = document.getElementById('modal-homepage');
+        if (entry.homepage) {
+          hpBtn.href = entry.homepage;
+          hpBtn.hidden = false;
+        } else {
+          hpBtn.hidden = true;
+        }
+
+        const dlBtn = document.getElementById('modal-download-zpk');
+        const copyZpkBtn = document.getElementById('modal-copy-zpk');
+        if (zpkUrl) {
+          dlBtn.href = zpkUrl;
+          dlBtn.setAttribute('download', filename);
+          dlBtn.hidden = false;
+          copyZpkBtn.hidden = false;
+          copyZpkBtn.onclick = () => copyText(zpkUrl, t().copiedZpk);
+        } else {
+          dlBtn.hidden = true;
+          copyZpkBtn.hidden = true;
+        }
+
+        if (window.location.hash !== `#plugin=${encodeURIComponent(pluginId)}`) {
+          history.replaceState(null, '', `#plugin=${encodeURIComponent(pluginId)}`);
+        }
+
+        if (!modal.open) {
+          modal.showModal();
+        }
+      }
+
+      function closePluginModal() {
+        const modal = document.getElementById('plugin-modal');
+        state.activePluginId = null;
+        if (modal.open) modal.close();
+        if (window.location.hash.startsWith('#plugin=')) {
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+      }
+
+      async function loadCatalog() {
+        const root = document.getElementById('catalog-root');
+        root.setAttribute('aria-busy', 'true');
+        state.error = null;
+        try {
+          const res = await fetch(INDEX_URL, { cache: 'no-cache' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          state.catalog = await res.json();
+          root.setAttribute('aria-busy', 'false');
+          renderHero();
+          renderFilters();
+          renderCatalog();
+
+          const hashMatch = window.location.hash.match(/^#plugin=(.+)$/);
+          if (hashMatch) {
+            openPluginModal(decodeURIComponent(hashMatch[1]));
+          }
+        } catch (err) {
+          root.setAttribute('aria-busy', 'false');
+          state.error = err && err.message ? err.message : 'Network error';
+          renderCatalog();
+        }
+      }
+
+      function init() {
+        applyTheme();
+        applyStaticI18n();
+
+        document.getElementById('repo-url-display').textContent = INDEX_URL;
+        document.getElementById('header-open-zenith').href = DEEP_LINK_URL;
+        document.getElementById('hero-open-zenith').href = DEEP_LINK_URL;
+
+        document.getElementById('copy-repo-btn').addEventListener('click', () => copyText(INDEX_URL, t().copiedRepo));
+        document.getElementById('copy-url-inline').addEventListener('click', () => copyText(INDEX_URL, t().copiedRepo));
+
+        document.getElementById('lang-ru').addEventListener('click', () => {
+          state.lang = 'ru';
+          localStorage.setItem('zenith_store_lang', 'ru');
+          applyStaticI18n();
+          renderHero();
+          renderFilters();
+          renderCatalog();
+          if (state.activePluginId) openPluginModal(state.activePluginId);
+        });
+
+        document.getElementById('lang-en').addEventListener('click', () => {
+          state.lang = 'en';
+          localStorage.setItem('zenith_store_lang', 'en');
+          applyStaticI18n();
+          renderHero();
+          renderFilters();
+          renderCatalog();
+          if (state.activePluginId) openPluginModal(state.activePluginId);
+        });
+
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+          state.theme = state.theme === 'dark' ? 'light' : 'dark';
+          localStorage.setItem('zenith_store_theme', state.theme);
+          applyTheme();
+        });
+
+        const searchInput = document.getElementById('search-input');
+        const searchClear = document.getElementById('search-clear');
+        searchInput.addEventListener('input', () => {
+          state.query = searchInput.value;
+          searchClear.hidden = state.query.length === 0;
+          renderCatalog();
+        });
+        searchClear.addEventListener('click', () => {
+          searchInput.value = '';
+          state.query = '';
+          searchClear.hidden = true;
+          renderCatalog();
+          searchInput.focus();
+        });
+
+        const modal = document.getElementById('plugin-modal');
+        document.getElementById('modal-close').addEventListener('click', closePluginModal);
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closePluginModal();
+        });
+        modal.addEventListener('cancel', (e) => {
+          e.preventDefault();
+          closePluginModal();
+        });
+
+        loadCatalog();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>

@@ -73,6 +73,8 @@ jobs:
             --base-url "https://zenithanimeorg.github.io/zenith-providers" \
             --artifact-base-url "https://github.com/${{ github.repository }}/releases/download/${{ steps.release_tag.outputs.tag }}"
           mkdir -p build/pages
+          cp site/index.html build/pages/index.html
+          touch build/pages/.nojekyll
           cp build/distributions/index.json build/pages/index.json
           cp build/distributions/icon.png build/pages/icon.png
           cp -r build/distributions/icons build/pages/icons
@@ -80,7 +82,7 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v4
 
-      - name: Upload Pages Artifact (index.json + icons only)
+      - name: Upload Pages Artifact (storefront + index.json + icons)
         uses: actions/upload-pages-artifact@v3
         with:
           path: 'build/pages'

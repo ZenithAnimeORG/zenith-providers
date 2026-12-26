@@ -1,0 +1,7 @@
+build/
+.idea/
+*.iml
+__pycache__/
+*.pyc
+node_modules/
+**/dist/

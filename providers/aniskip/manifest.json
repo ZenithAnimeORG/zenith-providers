@@ -1,0 +1,58 @@
+{
+  "id": "aniskip",
+  "name": "AniSkip",
+  "version": "0.1.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Автоматический пропуск опенингов и эндингов через базу AniSkip",
+  "author": "AniSkip",
+  "homepage": "https://aniskip.com",
+  "icon": "icon.svg",
+  "capabilities": [
+    "SKIP_TIMINGS"
+  ],
+  "hosts": [
+    "api.aniskip.com",
+    "*.aniskip.com"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "pros": [
+    "Мгновенный пропуск опенингов",
+    "Огромная база"
+  ],
+  "cons": [
+    "Редкие неточности таймингов"
+  ],
+  "highlights": [
+    "Умный пропуск заставки и титров в 1 клик",
+    "Синхронизация по MAL и Shikimori ID",
+    "Полная автоматизация воспроизведения"
+  ],
+  "badges": [
+    "NO_ADS",
+    "FAST_ONGOING"
+  ],
+  "contentTypes": [
+    "ANIME"
+  ],
+  "targetLanguages": [
+    "en",
+    "ru"
+  ],
+  "isNsfw": false,
+  "i18n": {
+    "ru": {
+      "name": "AniSkip",
+      "description": "Автоматический пропуск опенингов и эндингов через базу AniSkip"
+    },
+    "en": {
+      "name": "AniSkip",
+      "description": "Automated opening and ending skip timecodes via AniSkip"
+    }
+  }
+}

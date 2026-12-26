@@ -1,0 +1,40 @@
+{
+  "id": "anixart",
+  "name": "Anixart",
+  "version": "0.1.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Импорт закладок и списков из CSV экспорта Anixart",
+  "author": "Anixart",
+  "homepage": "https://anixart.tv",
+  "icon": "icon.svg",
+  "capabilities": [
+    "IMPORT"
+  ],
+  "hosts": [],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "pros": [
+    "Быстрый перенос списков из Anixart",
+    "Поддержка стандартных CSV экспортов"
+  ],
+  "cons": [],
+  "isNsfw": false,
+  "i18n": {
+    "ru": {
+      "name": "Anixart",
+      "description": "Импорт закладок и списков из CSV экспорта Anixart"
+    },
+    "en": {
+      "name": "Anixart",
+      "description": "Bookmark and watchlist import from Anixart CSV export"
+    }
+  },
+  "importExtensions": [
+    "csv"
+  ]
+}

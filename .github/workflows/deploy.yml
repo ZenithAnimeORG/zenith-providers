@@ -1,0 +1,100 @@
+name: Build, Release & Deploy Providers Catalog
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & Unit Tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Build, Package & Verify .zpk Providers
+        env:
+          KODIK_TOKEN: ${{ secrets.KODIK_TOKEN }}
+          KODIK_FALLBACK_TOKENS: ${{ secrets.KODIK_FALLBACK_TOKENS }}
+          YUMMY_PUBLIC_TOKEN: ${{ secrets.YUMMY_PUBLIC_TOKEN }}
+          YUMMY_PRIVATE_TOKEN: ${{ secrets.YUMMY_PRIVATE_TOKEN }}
+          ANIME_SKIP_CLIENT_ID: ${{ secrets.ANIME_SKIP_CLIENT_ID }}
+          OPENSUBTITLES_API_KEY: ${{ secrets.OPENSUBTITLES_API_KEY }}
+          THEINTRODB_API_KEY: ${{ secrets.THEINTRODB_API_KEY }}
+        run: |
+          npm run package
+          npm run verify
+
+      - name: Resolve Release Tag
+        id: release_tag
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=latest" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish .zpk Packages to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_tag.outputs.tag }}
+          name: "Zenith Providers (${{ steps.release_tag.outputs.tag }})"
+          files: build/distributions/*.zpk
+          make_latest: true
+
+      - name: Generate Lightweight Catalog Index for GitHub Pages
+        run: |
+          npx zenith-sdk index \
+            --repo-dir build/distributions \
+            --output build/distributions/index.json \
+            --base-url "https://zenithanimeorg.github.io/zenith-providers" \
+            --artifact-base-url "https://github.com/${{ github.repository }}/releases/download/${{ steps.release_tag.outputs.tag }}"
+          mkdir -p build/pages
+          cp site/index.html build/pages/index.html
+          touch build/pages/.nojekyll
+          cp build/distributions/index.json build/pages/index.json
+          cp build/distributions/icon.png build/pages/icon.png
+          cp -r build/distributions/icons build/pages/icons
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v4
+
+      - name: Upload Pages Artifact (storefront + index.json + icons)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: 'build/pages'
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build-and-release
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

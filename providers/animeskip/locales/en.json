@@ -1,0 +1,22 @@
+{
+  "name": "AnimeSkip",
+  "description": "Crowdsourced frame-accurate anime timestamps platform with AniList and GraphQL support.",
+  "pros": [
+    "Crowdsourced frame-accurate timestamps",
+    "AniList ID and AniZip cross-mapping support",
+    "Granular segment types (intro, OP, recap, ED, preview)",
+    "GraphQL API"
+  ],
+  "cons": [
+    "Timestamps may be incomplete for less popular releases",
+    "Requires client ID authentication"
+  ],
+  "highlights": [
+    "Frame-accurate crowdsourced timestamps",
+    "Granular segments: recaps, previews, mixed cuts",
+    "Full AniZip mapping integration"
+  ],
+  "strings": {
+    "ready": "GraphQL API operational"
+  }
+}

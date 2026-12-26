@@ -1,0 +1,23 @@
+{
+  "name": "Shikimori",
+  "description": "Anime and manga encyclopedia with rich catalog, watchlists, and GraphQL API.",
+  "pros": [
+    "Largest Russian anime database",
+    "Fast search via official GraphQL API",
+    "List and watch progress synchronization",
+    "High-resolution official posters"
+  ],
+  "cons": [
+    "No built-in video player",
+    "Requires external video source providers"
+  ],
+  "highlights": [
+    "Official Shikimori database integration",
+    "Fast GraphQL catalog with franchises and chronologies",
+    "1-click profile synchronization"
+  ],
+  "strings": {
+    "ready": "Ready to work",
+    "auth_success": "Authentication successful"
+  }
+}

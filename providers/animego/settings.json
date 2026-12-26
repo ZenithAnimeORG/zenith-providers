@@ -1,0 +1,19 @@
+[
+  {
+    "key": "base_url",
+    "label": "Базовый адрес AnimeGO",
+    "type": "SELECT",
+    "description": "URL или домен рабочего зеркала AnimeGO",
+    "defaultValue": "https://animego.me/",
+    "options": [
+      {
+        "value": "https://animego.me/",
+        "label": "animego.me (Основной)"
+      },
+      {
+        "value": "https://animego.org/",
+        "label": "animego.org (Зеркало)"
+      }
+    ]
+  }
+]

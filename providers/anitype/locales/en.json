@@ -1,0 +1,22 @@
+{
+  "name": "AniType",
+  "description": "Modern anime catalog with integrated opening and ending skip intervals.",
+  "pros": [
+    "Modern catalog with opening and ending skip intervals",
+    "Clean translation aggregation without aggressive ads",
+    "Fast Next.js RSC payload parsing",
+    "Embedded skip timecodes"
+  ],
+  "cons": [
+    "Tied to Next.js routing structure",
+    "Video streams routed through Kodik CDN"
+  ],
+  "highlights": [
+    "Built-in OP/ED skip intervals",
+    "Direct Next.js RSC payload extraction without redundant roundtrips",
+    "Clean studio grouping"
+  ],
+  "strings": {
+    "ready": "Portal operational"
+  }
+}

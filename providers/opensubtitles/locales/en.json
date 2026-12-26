@@ -1,0 +1,22 @@
+{
+  "name": "OpenSubtitles",
+  "description": "World's largest subtitle catalog offering multi-language subtitles for movies, series, and anime.",
+  "pros": [
+    "Millions of subtitles in dozens of world languages",
+    "Direct SRT and VTT subtitle file downloads",
+    "Search by title, IMDB ID or file hash",
+    "Hearing-impaired (SDH) and AI translation tags"
+  ],
+  "cons": [
+    "Daily download quotas on free accounts",
+    "May require manual subtitle delay synchronization"
+  ],
+  "highlights": [
+    "World's largest subtitle repository",
+    "Rich support for RU, EN, JA, and 50+ languages",
+    "Smart fuzzy search by title and episode number"
+  ],
+  "strings": {
+    "ready": "Service operational"
+  }
+}

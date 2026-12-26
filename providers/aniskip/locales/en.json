@@ -1,0 +1,22 @@
+{
+  "name": "AniSkip",
+  "description": "Accurate timecodes service enabling smart skipping of openings, endings, and recaps.",
+  "pros": [
+    "Automatic OP and ED skip during video playback",
+    "Largest open timecode database matched by MAL ID",
+    "Recap and mixed segment detection",
+    "Sub-50ms REST API response latency"
+  ],
+  "cons": [
+    "Timecodes may be missing for niche or vintage titles",
+    "Relies on video duration matching TV broadcast cuts"
+  ],
+  "highlights": [
+    "1-click smart skip for openings and credits",
+    "Cross-matching via MAL and Shikimori IDs",
+    "Seamless automated playback experience"
+  ],
+  "strings": {
+    "ready": "API operational"
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "id": "hdrezka",
+  "name": "HDRezka",
+  "version": "0.1.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Крупнейший онлайн-кинотеатр с оригинальными озвучками, высоким битрейтом и постерами",
+  "author": "Zenith Community",
+  "supportedModes": [
+    "API",
+    "SCRAPING"
+  ],
+  "homepage": "https://hdrezka.me",
+  "icon": "icon.svg",
+  "capabilities": [
+    "MEDIA_SOURCE",
+    "POSTER_SOURCE"
+  ],
+  "hosts": [
+    "hdrezka.website",
+    "*.hdrezka.website",
+    "hdrezka-home.tv",
+    "*.hdrezka-home.tv",
+    "rezka.pub",
+    "*.rezka.pub",
+    "hdrezka.club",
+    "*.hdrezka.club",
+    "rezka-kz.tv",
+    "*.rezka-kz.tv",
+    "rezka-ua.pub",
+    "*.rezka-ua.pub",
+    "hdrezka.sh",
+    "*.hdrezka.sh",
+    "rezkery.com",
+    "*.rezkery.com",
+    "rezka.ag",
+    "*.rezka.ag",
+    "hdrezka.ag",
+    "*.hdrezka.ag",
+    "hdrezka.me",
+    "*.hdrezka.me",
+    "hdrezka.sb",
+    "*.hdrezka.sb",
+    "hdrezka.la",
+    "*.hdrezka.la",
+    "stream.voidboost.cc",
+    "*.voidboost.cc",
+    "*.stream.voidboost.cc"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "pros": [
+    "Высокое качество до 1080p Ultra",
+    "Быстрый выход новых серий и озвучек"
+  ],
+  "cons": [
+    "Требуется авторизация для 1080p Ultra"
+  ],
+  "highlights": [
+    "Премиальное качество 1080p Ultra / 4K UHD",
+    "Встроенный JS-солвер Anubis Proof-of-Work",
+    "Выбор студий дубляжа и оригинальных дорожек"
+  ],
+  "badges": [
+    "UHD_4K",
+    "ORIGINAL_AUDIO",
+    "MULTI_SUBS"
+  ],
+  "contentTypes": [
+    "ANIME",
+    "MOVIES_SERIES",
+    "CARTOON",
+    "ASIAN_DRAMA"
+  ],
+  "targetLanguages": [
+    "ru",
+    "en"
+  ],
+  "isNsfw": false,
+  "i18n": {
+    "ru": {
+      "name": "HDRezka",
+      "description": "Крупнейший онлайн-кинотеатр с оригинальными озвучками, высоким битрейтом и постерами"
+    },
+    "en": {
+      "name": "HDRezka",
+      "description": "Largest online cinema with original voiceovers, high bitrates and posters"
+    }
+  }
+}

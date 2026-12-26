@@ -1,0 +1,64 @@
+{
+  "id": "rutor",
+  "name": "RuTor",
+  "version": "0.1.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "Открытый русскоязычный торрент-трекер без регистрации",
+  "author": "RuTor Community",
+  "homepage": "https://rutor.info",
+  "icon": "icon.svg",
+  "capabilities": [
+    "TORRENT_SOURCE"
+  ],
+  "hosts": [
+    "rutor.info",
+    "*.rutor.info",
+    "rutor.is",
+    "*.rutor.is",
+    "free-rutor.org",
+    "*.free-rutor.org"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "pros": [
+    "Русские озвучки",
+    "Не требуется логин"
+  ],
+  "cons": [
+    "Меньше раздач чем на RuTracker"
+  ],
+  "highlights": [
+    "Открытый трекер без логинов и паролей",
+    "Быстрое появление серий в русской озвучке",
+    "Поддержка торрент-стриминга"
+  ],
+  "badges": [
+    "TORRENT_STREAM",
+    "NO_ADS",
+    "FAST_ONGOING"
+  ],
+  "contentTypes": [
+    "ANIME",
+    "MOVIES_SERIES",
+    "CARTOON"
+  ],
+  "targetLanguages": [
+    "ru"
+  ],
+  "isNsfw": false,
+  "i18n": {
+    "ru": {
+      "name": "RuTor",
+      "description": "Открытый русскоязычный торрент-трекер без регистрации"
+    },
+    "en": {
+      "name": "RuTor",
+      "description": "Open Russian-language torrent tracker without registration"
+    }
+  }
+}

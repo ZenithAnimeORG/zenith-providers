@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="zenith-fav-accent" x1="201.39" y1="127.91" x2="423.25" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#72FF30" />
+      <stop offset="100%" stop-color="#34D399" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="#080808" />
+  <g transform="translate(38.4, 38.4) scale(0.85)">
+    <path d="M 127.15 85.04 L 179.20 115.10 L 179.20 311.18 L 127.15 341.23 Z" fill="#F5F5F5" />
+    <path d="M 201.39 127.91 L 423.25 256.00 L 371.20 286.05 L 201.39 188.01 Z" fill="url(#zenith-fav-accent)" />
+    <path d="M 127.15 426.96 L 349.01 298.86 L 296.96 268.81 L 127.15 366.85 Z" fill="#F5F5F5" />
+  </g>
+</svg>

@@ -1,0 +1,64 @@
+{
+  "id": "theintrodb",
+  "name": "TheIntroDb",
+  "version": "0.1.0",
+  "sdkVersion": "0.1.0",
+  "packageFormat": "zpk",
+  "moduleApiVersion": "1.0.0",
+  "entrypoint": "index.js",
+  "description": "База таймингов интро и аутро сериалов",
+  "author": "TheIntroDb",
+  "supportedModes": [
+    "API_BUILTIN",
+    "API_CUSTOM"
+  ],
+  "homepage": "https://theintrodb.org",
+  "icon": "icon.svg",
+  "capabilities": [
+    "SKIP_TIMINGS"
+  ],
+  "hosts": [
+    "api.theintrodb.org",
+    "*.theintrodb.org",
+    "api.ani.zip",
+    "*.ani.zip"
+  ],
+  "entry": {
+    "js": "index.js"
+  },
+  "settings": "settings.json",
+  "pros": [
+    "Открытая база таймингов",
+    "Универсальная база файлов"
+  ],
+  "cons": [
+    "Меньше аниме-тайтлов чем в AniSkip",
+    "Сервис изначально создан для кино и сериалов"
+  ],
+  "highlights": [
+    "Универсальные тайминги для аниме и сериалов",
+    "Поддержка идентификаторов TMDB/IMDB",
+    "Надежный пропуск заставок"
+  ],
+  "badges": [
+    "NO_ADS"
+  ],
+  "contentTypes": [
+    "ANIME",
+    "MOVIES_SERIES"
+  ],
+  "targetLanguages": [
+    "en"
+  ],
+  "isNsfw": false,
+  "i18n": {
+    "ru": {
+      "name": "TheIntroDB",
+      "description": "База таймингов интро и аутро сериалов TheIntroDB"
+    },
+    "en": {
+      "name": "TheIntroDB",
+      "description": "TheIntroDB global database of TV intro and outro skip timecodes"
+    }
+  }
+}

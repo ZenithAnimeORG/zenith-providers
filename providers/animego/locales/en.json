@@ -1,0 +1,22 @@
+{
+  "name": "AnimeGO",
+  "description": "Online anime portal with AniBoom player, high-speed CDN, and multiple voiceover options.",
+  "pros": [
+    "Wide selection of releases and dub studios",
+    "AniBoom player with high-speed CDN",
+    "Direct HLS streams in 1080p/720p",
+    "Clean translation categorization"
+  ],
+  "cons": [
+    "Subject to domain availability and regional filters",
+    "Requires Referer header propagation"
+  ],
+  "highlights": [
+    "Direct AniBoom player parser with clean HLS streams",
+    "Automatic selection of popular dubs",
+    "Same-day ongoing releases"
+  ],
+  "strings": {
+    "ready": "Portal operational"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "Kodik",
+  "description": "Major video CDN hosting hundreds of dub studios, sub tracks and fast adaptive HLS streams.",
+  "pros": [
+    "Huge selection of dubs and subs from top studios",
+    "Instant uploads of ongoing releases",
+    "Direct adaptive HLS streams",
+    "Support for Asian dramas and series"
+  ],
+  "cons": [
+    "Max resolution capped at 720p on Kodik CDN",
+    "Frequent domain mirror rotations"
+  ],
+  "highlights": [
+    "Largest Russian voiceover catalog",
+    "Automatic Rot18 cipher stream decryption",
+    "Hundreds of dub variants per release"
+  ],
+  "strings": {
+    "ready": "Service operational",
+    "decrypt_ok": "Stream decrypted"
+  }
+}

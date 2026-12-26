@@ -1,0 +1,13 @@
+{
+  "name": "Zenith Official Balancer",
+  "description": "Studio name normalization, type classification (Original / Subtitles / Voiceover / Dub), and studio logos",
+  "pros": [
+    "Unified canonical dubbing and subbing studio names",
+    "Bundled vector studio logos"
+  ],
+  "cons": [],
+  "highlights": [
+    "Automatic VO / DUB / SUB / ORIGINAL classification",
+    "Fully offline with zero network latency"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "RuTor",
+  "description": "Free open torrent tracker with instant ongoing uploads and popular Russian voiceovers.",
+  "pros": [
+    "Open tracker with no registration or ratio rules",
+    "Rapid uploads of fresh ongoing episodes",
+    "Direct magnet links",
+    "High download speeds from active swarms"
+  ],
+  "cons": [
+    "Fewer Japanese raw/subtitled releases",
+    "Domain rotations due to regional blocks"
+  ],
+  "highlights": [
+    "Open tracker with zero registration barrier",
+    "Fast availability of Russian dubbed episodes",
+    "Full torrent-streaming support"
+  ],
+  "strings": {
+    "ready": "Mirror operational"
+  }
+}

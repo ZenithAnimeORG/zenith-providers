@@ -25,6 +25,16 @@
     "js": "index.js"
   },
   "settings": "settings.json",
+  "auth": {
+    "methods": [
+      "LOGIN_PASSWORD",
+      "COOKIES",
+      "WEBVIEW_COOKIES"
+    ],
+    "webViewUrl": "https://rutracker.org/forum/login.php",
+    "cookieHint": "Значение cookie bb_session или полная строка Cookie из браузера",
+    "requiredForSearch": true
+  },
   "pros": [
     "Огромная база",
     "Высокие скорости сидеров"

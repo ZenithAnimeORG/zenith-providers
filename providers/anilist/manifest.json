@@ -24,6 +24,17 @@
     "js": "index.js"
   },
   "settings": "settings.json",
+  "auth": {
+    "methods": [
+      "API_TOKEN",
+      "WEB_OAUTH",
+      "WEBVIEW_COOKIES"
+    ],
+    "oauthUrl": "https://anilist.co/settings/developer",
+    "webViewUrl": "https://anilist.co/login",
+    "tokenUrl": "https://anilist.co/settings/developer",
+    "requiredForSearch": false
+  },
   "pros": [
     "Крупнейшая международная база с актуальными трендами и датами выхода",
     "Прямая поддержка MyAnimeList ID и синхронизация списков через GraphQL API"

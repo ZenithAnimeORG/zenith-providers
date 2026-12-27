@@ -53,6 +53,16 @@
     "js": "index.js"
   },
   "settings": "settings.json",
+  "auth": {
+    "methods": [
+      "LOGIN_PASSWORD",
+      "COOKIES",
+      "WEBVIEW_COOKIES"
+    ],
+    "webViewUrl": "https://hdrezka.website/",
+    "cookieHint": "Скопируйте dle_user_id и dle_password из браузера",
+    "requiredForSearch": false
+  },
   "pros": [
     "Высокое качество до 1080p Ultra",
     "Быстрый выход новых серий и озвучек"

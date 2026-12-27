@@ -6,6 +6,7 @@ import {
   detectQuality,
   extractInfoHashFromMagnet,
   extractQueryCandidates,
+  formatHttpError,
   normalizeBaseUrl,
   parseByteSize,
   parseIntSafe,
@@ -104,7 +105,7 @@ export default defineProvider({
       if (res.status >= 200 && res.status < 400) {
         return { ok: true, message: `RuTracker доступен (${mirror})` };
       }
-      return { ok: false, message: `RuTracker вернул статус HTTP ${res.status}` };
+      return { ok: false, message: await formatHttpError(res, "RuTracker") };
     });
   },
 
@@ -142,10 +143,14 @@ export default defineProvider({
 
     const mirror = await resolveMirror(context);
     const cookie = (await context.getSetting("cookie"))?.trim();
-    const headers: Record<string, string> = { ...BROWSER_HEADERS };
-    if (cookie) {
-      headers.Cookie = cookie.includes("=") ? cookie : `bb_session=${cookie}`;
+    if (!cookie) {
+      context.logger.warn("RuTracker search skipped: cookie (bb_session) is not configured");
+      return [];
     }
+    const headers: Record<string, string> = {
+      ...BROWSER_HEADERS,
+      Cookie: cookie.includes("=") ? cookie : `bb_session=${cookie}`,
+    };
 
     const parsedItems: RuTrackerSearchItem[] = [];
     const seenTitles = new Set<string>();
@@ -155,6 +160,7 @@ export default defineProvider({
         const res = await context.fetch(`${mirror}/forum/tracker.php`, {
           params: { nm: query },
           headers,
+          timeoutMillis: 8000,
         });
         if (!res.ok) continue;
 
@@ -178,7 +184,7 @@ export default defineProvider({
       parsedItems.slice(0, 10).map(async (item): Promise<ProviderTorrentSource | null> => {
         if (!item.topicUrl) return null;
         try {
-          const topicRes = await context.fetch(item.topicUrl, { headers });
+          const topicRes = await context.fetch(item.topicUrl, { headers, timeoutMillis: 8000 });
           if (!topicRes.ok) return null;
           const { magnetUri, infoHash } = extractMagnetFromTopicHtml(await topicRes.text());
           if (!magnetUri) return null;
@@ -191,5 +197,66 @@ export default defineProvider({
     );
 
     return resolved.filter((item): item is ProviderTorrentSource => item !== null);
+  },
+
+  async getAccountProfile(context) {
+    const cookie = (await context.getSetting("cookie"))?.trim();
+    const username = (await context.getSetting("username"))?.trim();
+    if (cookie) {
+      return {
+        isAuthenticated: true,
+        username: username || "bb_session",
+        displayName: username || "Аккаунт RuTracker",
+        statusText: "Поиск активен (cookie)",
+        method: "COOKIES",
+      };
+    }
+    if (username && (await context.getSetting("password"))?.trim()) {
+      return {
+        isAuthenticated: true,
+        username,
+        displayName: username,
+        statusText: "Сохранены данные входа (для поиска нужен bb_session)",
+        method: "LOGIN_PASSWORD",
+      };
+    }
+    return { isAuthenticated: false };
+  },
+
+  async authenticate(method, payload, context) {
+    if (method === "COOKIES") {
+      const cookies = (payload.cookies || "").trim();
+      if (!cookies) throw new Error("Вставьте bb_session или строку Cookie RuTracker");
+      await context.setSetting("cookie", cookies);
+      const username = (await context.getSetting("username"))?.trim();
+      return {
+        isAuthenticated: true,
+        username: username || "bb_session",
+        displayName: username || "Аккаунт RuTracker",
+        statusText: "Поиск активен (cookie)",
+        method: "COOKIES",
+      };
+    }
+    if (method === "LOGIN_PASSWORD") {
+      const login = (payload.login || "").trim();
+      const password = payload.password || "";
+      if (!login || !password) throw new Error("Укажите логин и пароль RuTracker");
+      await context.setSetting("username", login);
+      await context.setSetting("password", password);
+      return {
+        isAuthenticated: true,
+        username: login,
+        displayName: login,
+        statusText: "Сохранены данные входа (для поиска нужен bb_session)",
+        method: "LOGIN_PASSWORD",
+      };
+    }
+    throw new Error(`Метод ${method} не поддерживается RuTracker`);
+  },
+
+  async logout(context) {
+    await context.setSetting("cookie", "");
+    await context.setSetting("username", "");
+    await context.setSetting("password", "");
   },
 });

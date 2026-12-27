@@ -99,6 +99,34 @@ describe("Lift Provider", () => {
       expect(sources).toHaveLength(1);
       expect(sources[0].episodes[0].number).toBe(0);
     });
+
+    it("falls back to dash_vp9 when hls stream is missing", () => {
+      const episodic = {
+        seasons: [
+          {
+            season: 1,
+            episodes: [
+              {
+                episode: 1,
+                streams: { dash_vp9: "https://cdn.lift.ws/ep1.mpd" },
+                audio: { names: ["Дубляж"] },
+              },
+            ],
+          },
+        ],
+      };
+      expect(parsePlaylistToSources(episodic, 1)[0].episodes[0].url).toBe(
+        "https://cdn.lift.ws/ep1.mpd"
+      );
+
+      const movie = {
+        streams: { dash_vp9: "https://cdn.lift.ws/movie.mpd" },
+        audio: { names: ["Дубляж"] },
+      };
+      expect(parsePlaylistToSources(movie)[0].episodes[0].url).toBe(
+        "https://cdn.lift.ws/movie.mpd"
+      );
+    });
   });
 
   describe("Provider lifecycle and actions", () => {

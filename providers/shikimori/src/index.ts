@@ -693,4 +693,60 @@ export default defineProvider({
       relatedAnime,
     };
   },
+
+  async getAccountProfile(context) {
+    const token = await getAccessToken(context);
+    if (!token) {
+      return { isAuthenticated: false };
+    }
+    try {
+      const { data, base } = await executeRestGet("/api/users/whoami", context);
+      if (!data || !data.nickname) {
+        return { isAuthenticated: false, statusText: "Токен недействителен" };
+      }
+      const avatar =
+        (typeof data.avatar === "string" ? data.avatar : null) ||
+        (typeof data.image?.x160 === "string" ? data.image.x160 : null);
+      return {
+        isAuthenticated: true,
+        username: String(data.nickname),
+        displayName: String(data.nickname),
+        avatarUrl: resolveUrl(base, avatar),
+        statusText: "Подключён",
+        method: "API_TOKEN",
+        profileUrl: typeof data.url === "string" ? resolveUrl(base, data.url) : null,
+      };
+    } catch {
+      return { isAuthenticated: false, statusText: "Не удалось проверить токен" };
+    }
+  },
+
+  async authenticate(method, payload, context) {
+    const token = (payload.token || payload.params?.access_token || payload.code || "").trim();
+    if (!token) {
+      throw new Error("Укажите токен доступа Shikimori");
+    }
+    await context.setSetting("access_token", token);
+    const { data, base } = await executeRestGet("/api/users/whoami", context);
+    if (!data || !data.nickname) {
+      await context.setSetting("access_token", "");
+      throw new Error("Недействительный токен Shikimori");
+    }
+    const avatar =
+      (typeof data.avatar === "string" ? data.avatar : null) ||
+      (typeof data.image?.x160 === "string" ? data.image.x160 : null);
+    return {
+      isAuthenticated: true,
+      username: String(data.nickname),
+      displayName: String(data.nickname),
+      avatarUrl: resolveUrl(base, avatar),
+      statusText: "Подключён",
+      method,
+      profileUrl: typeof data.url === "string" ? resolveUrl(base, data.url) : null,
+    };
+  },
+
+  async logout(context) {
+    await context.setSetting("access_token", "");
+  },
 });

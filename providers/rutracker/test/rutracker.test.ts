@@ -133,6 +133,17 @@ describe("RuTracker Torrent Provider", () => {
       const results = await provider.searchTorrents!({ id: "1", title: "Frieren" }, context);
       expect(results).toEqual([]);
     });
+
+    it("returns empty array immediately when cookie is not configured", async () => {
+      const context = createTestContext({
+        settings: { mirror: "https://rutracker.org" },
+        onFetch: () => ({ status: 200, body: "should not be called" }),
+      });
+
+      const results = await provider.searchTorrents!({ id: "1", title: "Frieren" }, context);
+      expect(results).toEqual([]);
+      expect(context.requests).toHaveLength(0);
+    });
   });
 
   describe("test and probeStatus", () => {

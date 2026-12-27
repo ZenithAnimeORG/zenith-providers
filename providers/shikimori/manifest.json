@@ -31,6 +31,17 @@
     "js": "index.js"
   },
   "settings": "settings.json",
+  "auth": {
+    "methods": [
+      "API_TOKEN",
+      "WEB_OAUTH",
+      "WEBVIEW_COOKIES"
+    ],
+    "oauthUrl": "https://shikimori.io/oauth/applications",
+    "webViewUrl": "https://shikimori.io/users/sign_in",
+    "tokenUrl": "https://shikimori.io/oauth/applications",
+    "requiredForSearch": false
+  },
   "pros": [
     "Обширная база аниме с русскими названиями и описаниями",
     "Синхронизация списков просмотра с аккаунтом Shikimori"

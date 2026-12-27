@@ -109,6 +109,16 @@ async function findBestCandidate(
   return null;
 }
 
+function pickStreamUrl(streams: { hls?: unknown; dash_vp9?: unknown } | undefined): string | null {
+  if (typeof streams?.hls === "string" && streams.hls.trim().length > 0) {
+    return streams.hls;
+  }
+  if (typeof streams?.dash_vp9 === "string" && streams.dash_vp9.trim().length > 0) {
+    return streams.dash_vp9;
+  }
+  return null;
+}
+
 export function parsePlaylistToSources(playlist: any, targetSeason = 1): ProviderVideoSource[] {
   const seasons = playlist.seasons;
 
@@ -138,8 +148,8 @@ export function parsePlaylistToSources(playlist: any, targetSeason = 1): Provide
       const episodeSources: ProviderEpisode[] = [];
       episodes.forEach((ep: any, index: number) => {
         const epNumber = parseIntSafe(ep.episode) ?? index + 1;
-        const streamUrl = ep.streams?.hls;
-        if (streamUrl && typeof streamUrl === "string") {
+        const streamUrl = pickStreamUrl(ep.streams);
+        if (streamUrl) {
           episodeSources.push({ number: epNumber, url: streamUrl });
         }
       });
@@ -157,8 +167,8 @@ export function parsePlaylistToSources(playlist: any, targetSeason = 1): Provide
     return sources;
   }
 
-  const rootHls = playlist.streams?.hls;
-  if (rootHls && typeof rootHls === "string") {
+  const rootStream = pickStreamUrl(playlist.streams);
+  if (rootStream) {
     const trackNames = (playlist.audio?.names || []).filter(
       (n: unknown): n is string => typeof n === "string" && n.trim().length > 0
     );
@@ -168,7 +178,7 @@ export function parsePlaylistToSources(playlist: any, targetSeason = 1): Provide
       name: "Lift",
       translationName: trackName,
       translationType: classifyTranslationType(trackName),
-      episodes: [{ number: 1, url: rootHls }],
+      episodes: [{ number: 1, url: rootStream }],
     }));
   }
 

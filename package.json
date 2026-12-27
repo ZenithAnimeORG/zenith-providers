@@ -1,6 +1,6 @@
 {
   "name": "zenith-providers",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Zenith Official Media Providers Repository",
   "type": "module",
   "scripts": {

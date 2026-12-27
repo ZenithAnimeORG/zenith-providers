@@ -7,6 +7,7 @@ import {
   extractInfoHashFromMagnet,
   extractQueryCandidates,
   fetchWithMirrors,
+  formatHttpError,
   normalizeBaseUrl,
   parseByteSize,
   parseIntSafe,
@@ -115,7 +116,7 @@ export default defineProvider({
             headers: NYAA_HEADERS,
           });
           if (res.status >= 200 && res.status < 400) return res;
-          throw new Error(`Nyaa вернул статус HTTP ${res.status}`);
+          throw new Error(await formatHttpError(res, "Nyaa"));
         },
         context.logger
       );

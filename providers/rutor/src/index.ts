@@ -5,6 +5,7 @@ import {
   detectQuality,
   extractInfoHashFromMagnet,
   extractQueryCandidates,
+  formatHttpError,
   normalizeBaseUrl,
   parseByteSize,
   parseIntSafe,
@@ -77,7 +78,7 @@ export default defineProvider({
       if (res.status >= 200 && res.status < 400) {
         return { ok: true, message: `RuTor доступен (${mirror})` };
       }
-      return { ok: false, message: `RuTor вернул статус HTTP ${res.status}` };
+      return { ok: false, message: await formatHttpError(res, "RuTor") };
     });
   },
 

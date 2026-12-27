@@ -6,6 +6,7 @@ import {
   cleanForSearch,
   extractQueryCandidates,
   fetchWithMirrors,
+  formatHttpError,
   mergeCookies,
   normalizeBaseUrl,
   parseIntSafe,
@@ -284,13 +285,17 @@ export async function fetchWithMirror(
           ...(init?.headers ?? {}),
         };
 
-        const res = await context.fetch(url, { ...init, headers });
+        const res = await context.fetch(url, {
+          ...init,
+          headers,
+          timeoutMillis: init?.timeoutMillis ?? 4000,
+        });
         if (!res.ok) {
           if (res.status === 403 || res.status === 451) {
             blockedMirrorsCount++;
             context.logger.warn(`HDRezka mirror ${candidateMirror} returned HTTP ${res.status} (blocked)`);
           }
-          throw new Error(`HTTP ${res.status}`);
+          throw new Error(await formatHttpError(res));
         }
 
         let body = await res.text();
@@ -316,6 +321,12 @@ export async function fetchWithMirror(
               }
             }
           }
+        }
+
+        if (isAnubisChallenge(body)) {
+          throw new Error(
+            "Зеркало HDRezka защищено anti-bot проверкой (Anubis). Укажите cookie сессии в настройках провайдера."
+          );
         }
 
         if (isBlockedResponse(body)) {
@@ -633,6 +644,77 @@ export default defineProvider({
       return resolveUrl(mirror, src);
     } catch {
       return null;
+    }
+  },
+
+  async getAccountProfile(context) {
+    const manualCookies = (await context.getSetting("auth_cookies"))?.trim();
+    const login = (await context.getSetting("login"))?.trim();
+    const password = (await context.getSetting("password"))?.trim();
+    if (manualCookies) {
+      return {
+        isAuthenticated: true,
+        username: login || "Cookie session",
+        displayName: login || "Аккаунт HDRezka",
+        statusText: "Сессия по cookies",
+        method: "COOKIES",
+      };
+    }
+    if (login && password) {
+      return {
+        isAuthenticated: true,
+        username: login,
+        displayName: login,
+        statusText: "Сохранены логин и пароль",
+        method: "LOGIN_PASSWORD",
+      };
+    }
+    return { isAuthenticated: false };
+  },
+
+  async authenticate(method, payload, context) {
+    if (method === "COOKIES") {
+      const cookies = (payload.cookies || "").trim();
+      if (!cookies) throw new Error("Вставьте cookies авторизации HDRezka");
+      await context.setSetting("auth_cookies", cookies);
+      return {
+        isAuthenticated: true,
+        username: "Cookie session",
+        displayName: "Аккаунт HDRezka",
+        statusText: "Сессия по cookies",
+        method: "COOKIES",
+      };
+    }
+    if (method === "LOGIN_PASSWORD") {
+      const login = (payload.login || "").trim();
+      const password = payload.password || "";
+      if (!login || !password) throw new Error("Укажите логин и пароль HDRezka");
+      await context.setSetting("login", login);
+      await context.setSetting("password", password);
+      try {
+        await context.storage.delete("hdrezka_session_cookies");
+      } catch {
+        // Non-fatal if storage is unavailable.
+      }
+      return {
+        isAuthenticated: true,
+        username: login,
+        displayName: login,
+        statusText: "Сохранены логин и пароль",
+        method: "LOGIN_PASSWORD",
+      };
+    }
+    throw new Error(`Метод ${method} не поддерживается HDRezka`);
+  },
+
+  async logout(context) {
+    await context.setSetting("auth_cookies", "");
+    await context.setSetting("login", "");
+    await context.setSetting("password", "");
+    try {
+      await context.storage.delete("hdrezka_session_cookies");
+    } catch {
+      // Non-fatal if storage is unavailable.
     }
   },
 });

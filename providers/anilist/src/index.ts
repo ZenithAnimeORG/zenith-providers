@@ -601,4 +601,65 @@ export default defineProvider({
     }
     return null;
   },
+
+  async getAccountProfile(context) {
+    const token = await getAccessToken(context);
+    if (!token) {
+      return { isAuthenticated: false };
+    }
+    try {
+      const data = await executeGraphQL<any>(
+        `query { Viewer { id name avatar { large medium } siteUrl } }`,
+        context,
+        undefined,
+        token,
+      );
+      const viewer = data?.Viewer;
+      if (!viewer || !viewer.name) {
+        return { isAuthenticated: false, statusText: "Токен недействителен" };
+      }
+      return {
+        isAuthenticated: true,
+        username: String(viewer.name),
+        displayName: String(viewer.name),
+        avatarUrl: viewer.avatar?.large || viewer.avatar?.medium || null,
+        statusText: "Подключён",
+        method: "API_TOKEN",
+        profileUrl: viewer.siteUrl || null,
+      };
+    } catch {
+      return { isAuthenticated: false, statusText: "Не удалось проверить токен" };
+    }
+  },
+
+  async authenticate(method, payload, context) {
+    const token = (payload.token || payload.params?.access_token || payload.code || "").trim();
+    if (!token) {
+      throw new Error("Укажите Personal Access Token AniList");
+    }
+    const data = await executeGraphQL<any>(
+      `query { Viewer { id name avatar { large medium } siteUrl } }`,
+      context,
+      undefined,
+      token,
+    );
+    const viewer = data?.Viewer;
+    if (!viewer || !viewer.name) {
+      throw new Error("Недействительный токен AniList");
+    }
+    await context.setSetting("access_token", token);
+    return {
+      isAuthenticated: true,
+      username: String(viewer.name),
+      displayName: String(viewer.name),
+      avatarUrl: viewer.avatar?.large || viewer.avatar?.medium || null,
+      statusText: "Подключён",
+      method,
+      profileUrl: viewer.siteUrl || null,
+    };
+  },
+
+  async logout(context) {
+    await context.setSetting("access_token", "");
+  },
 });

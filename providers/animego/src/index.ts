@@ -31,6 +31,367 @@ export const DEFAULT_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 
 const DEFAULT_MIRRORS = ["https://animego.me", "https://animego.org"] as const;
+const CVH_API_BASE = "https://plapi.cdnvideohub.com/api/v1";
+const CVH_PLAYER_JS_URL = "https://player.cdnvideohub.com/s2/stable/video-player.umd.js";
+const CVH_DEFAULT_VP_PREFIX = "k7m2p9x4v8q1n6w3r5t8y2b4";
+
+const SHA256_K = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+
+function encodeUtf8Bytes(input: string): number[] {
+  const bytes: number[] = [];
+  for (let i = 0; i < input.length; i++) {
+    let code = input.charCodeAt(i);
+    if (code < 0x80) {
+      bytes.push(code);
+    } else if (code < 0x800) {
+      bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+    } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < input.length) {
+      const next = input.charCodeAt(++i);
+      code = 0x10000 + (((code - 0xd800) << 10) | (next - 0xdc00));
+      bytes.push(
+        0xf0 | (code >> 18),
+        0x80 | ((code >> 12) & 0x3f),
+        0x80 | ((code >> 6) & 0x3f),
+        0x80 | (code & 0x3f),
+      );
+    } else {
+      bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+    }
+  }
+  return bytes;
+}
+
+export function sha256Hex(input: string): string {
+  const msg = encodeUtf8Bytes(input);
+  const bitLen = msg.length * 8;
+  const totalLen = Math.ceil((msg.length + 9) / 64) * 64;
+  const buf = new Uint8Array(totalLen);
+  buf.set(msg);
+  buf[msg.length] = 0x80;
+  const view = new DataView(buf.buffer);
+  view.setUint32(totalLen - 8, Math.floor(bitLen / 0x100000000), false);
+  view.setUint32(totalLen - 4, bitLen >>> 0, false);
+
+  let h0 = 0x6a09e667;
+  let h1 = 0xbb67ae85;
+  let h2 = 0x3c6ef372;
+  let h3 = 0xa54ff53a;
+  let h4 = 0x510e527f;
+  let h5 = 0x9b05688c;
+  let h6 = 0x1f83d9ab;
+  let h7 = 0x5be0cd19;
+  const w = new Uint32Array(64);
+
+  for (let offset = 0; offset < totalLen; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      w[i] = view.getUint32(offset + i * 4, false);
+    }
+    for (let i = 16; i < 64; i++) {
+      const s0 = ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^ ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^ (w[i - 15] >>> 3);
+      const s1 = ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^ ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+    let f = h5;
+    let g = h6;
+    let h = h7;
+
+    for (let i = 0; i < 64; i++) {
+      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+
+      h = g;
+      g = f;
+      f = e;
+      e = (d + temp1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+
+    h0 = (h0 + a) >>> 0;
+    h1 = (h1 + b) >>> 0;
+    h2 = (h2 + c) >>> 0;
+    h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0;
+    h5 = (h5 + f) >>> 0;
+    h6 = (h6 + g) >>> 0;
+    h7 = (h7 + h) >>> 0;
+  }
+
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map((v) => v.toString(16).padStart(8, "0")).join("");
+}
+
+export function buildCvhVideoProof(videoToken: string, vkId: string, prefix = CVH_DEFAULT_VP_PREFIX): string {
+  const token = videoToken.trim();
+  if (!token) return "";
+  return `1.${sha256Hex(`${prefix}|${token}|${vkId}`).slice(0, 16)}`;
+}
+
+export function buildCvhEpisodeUrl(rawPlayerUrl: string, episodeNumber: number): string {
+  const marker = "/cdn-iframe/";
+  const idx = rawPlayerUrl.indexOf(marker);
+  if (idx === -1) return rawPlayerUrl;
+
+  const withoutHash = rawPlayerUrl.split("#")[0];
+  const [urlPart, queryPart] = withoutHash.split("?");
+  const originAndPrefix = urlPart.slice(0, idx + marker.length);
+  const rest = urlPart.slice(idx + marker.length).replace(/\/+$/, "");
+  const segments = rest.split("/").map((seg) => {
+    try {
+      return encodeURIComponent(decodeURIComponent(seg));
+    } catch {
+      return encodeURIComponent(seg);
+    }
+  });
+
+  if (segments.length >= 4) {
+    segments[3] = String(episodeNumber);
+  } else if (segments.length === 3) {
+    segments.push(String(episodeNumber));
+  }
+
+  const rebuilt = `${originAndPrefix}${segments.join("/")}`;
+  return queryPart ? `${rebuilt}?${queryPart}` : rebuilt;
+}
+
+export interface CvhPlayerConfig {
+  titleId: string;
+  publisherId: string;
+  aggregator?: string;
+  episode?: number;
+  season?: number;
+  priorityVoice?: string;
+}
+
+export function extractCvhPlayerConfig(iframeHtml: string): CvhPlayerConfig | null {
+  if (!iframeHtml) return null;
+  const $ = loadHtml(iframeHtml);
+  const el = $("video-player[data-title-id][data-publisher-id]").first();
+  if (el.length === 0) return null;
+
+  const titleId = el.attr("data-title-id")?.trim() || "";
+  const publisherId = el.attr("data-publisher-id")?.trim() || "";
+  if (!titleId || !publisherId) return null;
+
+  const aggregator = el.attr("data-aggregator")?.trim() || undefined;
+  const episode = parseIntSafe(el.attr("episode")) ?? undefined;
+  const season = parseIntSafe(el.attr("season") || el.attr("data-season")) ?? undefined;
+  const priorityVoice = el.attr("priority-voice")?.trim() || undefined;
+
+  return { titleId, publisherId, aggregator, episode, season, priorityVoice };
+}
+
+interface CvhPlaylistItem {
+  vkId?: string | number;
+  voiceStudio?: string;
+  voiceType?: string;
+  season?: number;
+  episode?: number;
+}
+
+interface CvhPlaylistResponse {
+  vt?: string;
+  items?: CvhPlaylistItem[];
+}
+
+interface CvhVideoResponse {
+  sources?: {
+    hlsUrl?: string;
+    dashUrl?: string;
+    mpeg4kUrl?: string;
+    mpeg2kUrl?: string;
+    mpegQhdUrl?: string;
+    mpegFullHdUrl?: string;
+    mpegHighUrl?: string;
+    mpegMediumUrl?: string;
+    mpegLowUrl?: string;
+  };
+}
+
+function normalizeVoiceName(name?: string): string {
+  return (name || "").toLowerCase().replace(/[^a-zа-яё0-9]+/gi, "");
+}
+
+function pickCvhPlaylistItem(
+  items: CvhPlaylistItem[],
+  config: CvhPlayerConfig,
+  episodeNumber: number,
+): CvhPlaylistItem | null {
+  const validItems = items.filter((item) => item.vkId != null && String(item.vkId).trim().length > 0);
+  if (validItems.length === 0) return null;
+
+  const targetEp = config.episode ?? episodeNumber;
+  const epMatches = validItems.filter(
+    (item) =>
+      Number(item.episode) === targetEp &&
+      (config.season == null || item.season == null || Number(item.season) === config.season),
+  );
+  const pool = epMatches.length > 0 ? epMatches : validItems;
+
+  const wantedVoice = config.priorityVoice?.trim();
+  if (wantedVoice) {
+    const wantedLower = wantedVoice.toLowerCase();
+    const wantedNorm = normalizeVoiceName(wantedVoice);
+    const exactMatch = pool.find(
+      (item) =>
+        item.voiceStudio?.trim().toLowerCase() === wantedLower ||
+        item.voiceType?.trim().toLowerCase() === wantedLower,
+    );
+    if (exactMatch) return exactMatch;
+
+    const relaxedMatch = pool.find((item) => {
+      const studioNorm = normalizeVoiceName(item.voiceStudio);
+      const typeNorm = normalizeVoiceName(item.voiceType);
+      return (
+        (studioNorm && (studioNorm.includes(wantedNorm) || wantedNorm.includes(studioNorm))) ||
+        (typeNorm && (typeNorm.includes(wantedNorm) || wantedNorm.includes(typeNorm)))
+      );
+    });
+    if (relaxedMatch) return relaxedMatch;
+  }
+
+  return pool[0] ?? null;
+}
+
+export function extractCvhStreams(videoData: CvhVideoResponse, referer: string): ProviderMediaStream[] {
+  const sources = videoData?.sources;
+  if (!sources) return [];
+
+  const headers = {
+    Referer: referer,
+    "User-Agent": DEFAULT_USER_AGENT,
+  };
+  const streams: ProviderMediaStream[] = [];
+  const hlsUrl = sources.hlsUrl?.trim();
+  if (hlsUrl) {
+    streams.push({ url: hlsUrl, quality: "Auto", isHls: true, headers });
+  }
+
+  const mp4Candidates: Array<[string | undefined, string]> = [
+    [sources.mpeg4kUrl, "2160p"],
+    [sources.mpeg2kUrl, "1440p"],
+    [sources.mpegQhdUrl, "1440p"],
+    [sources.mpegFullHdUrl, "1080p"],
+    [sources.mpegHighUrl, "720p"],
+    [sources.mpegMediumUrl, "480p"],
+    [sources.mpegLowUrl, "360p"],
+  ];
+  for (const [raw, quality] of mp4Candidates) {
+    const url = raw?.trim();
+    if (url) {
+      streams.push({ url, quality, isHls: false, headers });
+    }
+  }
+
+  if (streams.length === 0 && sources.dashUrl?.trim()) {
+    streams.push({ url: sources.dashUrl.trim(), quality: "DASH", isHls: false, headers });
+  }
+  return streams;
+}
+
+async function fetchCvhSigningPrefix(context: ProviderContext, referer: string): Promise<string | null> {
+  try {
+    const js = await context.fetchText(CVH_PLAYER_JS_URL, {
+      headers: {
+        "User-Agent": DEFAULT_USER_AGENT,
+        Referer: referer,
+      },
+    });
+    const match = js.match(/Ma=\[([0-9,\s]+)\]/);
+    if (!match) return null;
+    const codes = match[1]
+      .split(",")
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isFinite(n));
+    if (codes.length === 0) return null;
+    return codes.map((c) => String.fromCharCode(90 ^ c)).join("");
+  } catch {
+    return null;
+  }
+}
+
+async function resolveCvhStreams(
+  iframeUrl: string,
+  episodeNumber: number,
+  baseUrl: string,
+  context: ProviderContext,
+): Promise<ProviderMediaStream[]> {
+  const iframeHtml = await context.fetchText(iframeUrl, { headers: htmlHeaders(baseUrl) });
+  const config = extractCvhPlayerConfig(iframeHtml);
+  if (!config) return [];
+
+  const origin = baseUrl.replace(/\/+$/, "");
+  const apiHeaders = {
+    Accept: "application/json",
+    Origin: origin,
+    Referer: baseUrl,
+    "User-Agent": DEFAULT_USER_AGENT,
+  };
+
+  const playlistParams: Record<string, string | number> = {
+    pub: config.publisherId,
+    id: config.titleId,
+    inct: "true",
+    ep: config.episode ?? episodeNumber,
+  };
+  if (config.aggregator) playlistParams.aggr = config.aggregator;
+  if (config.season != null) playlistParams.sn = config.season;
+
+  const playlist = await context.fetchJson<CvhPlaylistResponse>(`${CVH_API_BASE}/player/sv/playlist`, {
+    headers: apiHeaders,
+    params: playlistParams,
+  });
+  const selected = pickCvhPlaylistItem(playlist?.items ?? [], config, episodeNumber);
+  if (!selected?.vkId) return [];
+
+  const vkId = String(selected.vkId).trim();
+  const vt = playlist?.vt?.trim() || "";
+
+  const fetchVideoWithPrefix = async (prefix: string): Promise<CvhVideoResponse> => {
+    const params: Record<string, string> = {};
+    if (vt) {
+      params.vt = vt;
+      params.vp = buildCvhVideoProof(vt, vkId, prefix);
+    }
+    return context.fetchJson<CvhVideoResponse>(`${CVH_API_BASE}/player/sv/video/${encodeURIComponent(vkId)}`, {
+      headers: apiHeaders,
+      params,
+    });
+  };
+
+  let videoData: CvhVideoResponse;
+  try {
+    videoData = await fetchVideoWithPrefix(CVH_DEFAULT_VP_PREFIX);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!vt || !msg.includes("403")) throw err;
+    const freshPrefix = await fetchCvhSigningPrefix(context, baseUrl);
+    if (!freshPrefix || freshPrefix === CVH_DEFAULT_VP_PREFIX) throw err;
+    videoData = await fetchVideoWithPrefix(freshPrefix);
+  }
+
+  return extractCvhStreams(videoData, baseUrl);
+}
 
 export function cleanForSearch(raw: string): string {
   const withoutSeasonSuffix = raw.replace(/\s*(Season|2nd Season|Part|TV|Vost|AniLibria).*|[:!]/gi, "");
@@ -156,6 +517,14 @@ export function parsePlayerContent(playerHtml: string): ProviderVideoSource[] {
         episodes.push({
           number: epNum,
           url: `${baseEmbedUrl}?episode=${epNum}&translation=${translationId}`,
+          providerId: "animego",
+        });
+      }
+    } else if (rawPlayerUrl.includes("/cdn-iframe/")) {
+      for (const epNum of episodeNumbers) {
+        episodes.push({
+          number: epNum,
+          url: buildCvhEpisodeUrl(rawPlayerUrl, epNum),
           providerId: "animego",
         });
       }
@@ -439,6 +808,16 @@ export default defineProvider({
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e);
         context.logger.warn(`AniBoom stream extraction error for '${rawUrl}': ${msg}`);
+      }
+    }
+
+    if (rawUrl.includes("/cdn-iframe/")) {
+      try {
+        const streams = await resolveCvhStreams(rawUrl, episode.number, baseUrl, context);
+        if (streams.length > 0) return streams;
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        context.logger.warn(`CVH stream extraction error for '${rawUrl}': ${msg}`);
       }
     }
 

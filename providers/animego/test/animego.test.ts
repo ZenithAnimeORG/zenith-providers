@@ -7,8 +7,12 @@ import providerExport, {
   extractPlayerUrlFromPage,
   parsePlayerContent,
   extractAniBoomStreams,
+  buildCvhEpisodeUrl,
+  buildCvhVideoProof,
+  extractCvhPlayerConfig,
   getEffectiveBaseUrl,
   parseGridItems,
+  DEFAULT_USER_AGENT,
 } from "../src/index.js";
 
 const provider = providerExport.definition;
@@ -155,6 +159,59 @@ describe("AnimeGO Provider (TypeScript)", () => {
       expect(streams[0].url).toBe("https://cache.aniboom.one/manifest.m3u8");
       expect(streams[0].isHls).toBe(true);
     });
+
+    it("builds episode-specific encoded cdn-iframe URLs", () => {
+      expect(buildCvhEpisodeUrl("https://animego.me/cdn-iframe/52991/Dream Cast/1/1", 5)).toBe(
+        "https://animego.me/cdn-iframe/52991/Dream%20Cast/1/5",
+      );
+      expect(buildCvhEpisodeUrl("https://animego.me/cdn-iframe/52991/Студийная%20Банда/1/1", 12)).toBe(
+        "https://animego.me/cdn-iframe/52991/%D0%A1%D1%82%D1%83%D0%B4%D0%B8%D0%B9%D0%BD%D0%B0%D1%8F%20%D0%91%D0%B0%D0%BD%D0%B4%D0%B0/1/12",
+      );
+    });
+
+    it("parses cdn-iframe provider buttons with per-episode URLs", () => {
+      const playerHtml = `
+        <div data-episode-number="1"></div>
+        <div data-episode-number="2"></div>
+        <button
+          data-anime-player-target="provider"
+          data-provider-title="CVH"
+          data-translation-title="Dream Cast"
+          data-translation-id="81"
+          data-player="//animego.me/cdn-iframe/52991/Dream Cast/1/1"
+        >Dream Cast</button>
+      `;
+
+      const sources = parsePlayerContent(playerHtml);
+      expect(sources).toHaveLength(1);
+      expect(sources[0].name).toBe("AnimeGO: Dream Cast (CVH)");
+      expect(sources[0].episodes.map((e) => e.url)).toEqual([
+        "https://animego.me/cdn-iframe/52991/Dream%20Cast/1/1",
+        "https://animego.me/cdn-iframe/52991/Dream%20Cast/1/2",
+      ]);
+    });
+
+    it("extracts CVH video-player config and computes vp proof", () => {
+      const iframeHtml = `
+        <video-player
+          id="pcvh"
+          data-title-id="52991"
+          data-publisher-id="747"
+          data-aggregator="mali"
+          episode="2"
+          priority-voice="Dream Cast"
+        ></video-player>
+      `;
+      expect(extractCvhPlayerConfig(iframeHtml)).toEqual({
+        titleId: "52991",
+        publisherId: "747",
+        aggregator: "mali",
+        episode: 2,
+        season: undefined,
+        priorityVoice: "Dream Cast",
+      });
+      expect(buildCvhVideoProof("tqpcc7.62uDlyfUMjJDxnYQCYRRtg", "7584549132906")).toBe("1.203307382b275501");
+    });
   });
 
   describe("getSources and resolveEpisode", () => {
@@ -215,6 +272,60 @@ describe("AnimeGO Provider (TypeScript)", () => {
       expect(streams[0].url).toBe("https://cache.aniboom.one/ep1/master.m3u8");
       expect(streams[0].quality).toBe("1080p");
       expect(streams[0].isHls).toBe(true);
+    });
+
+    it("resolves CVH cdn-iframe episode to direct HLS and MP4 streams", async () => {
+      let requestedVp = "";
+      const ctx = createTestContext({
+        settings: DEFAULT_SETTINGS,
+        onFetch: (url) => {
+          if (url.includes("/cdn-iframe/52991/")) {
+            return {
+              status: 200,
+              body: `<video-player data-title-id="52991" data-publisher-id="747" data-aggregator="mali" episode="1" priority-voice="Dream Cast"></video-player>`,
+            };
+          }
+          if (url.includes("plapi.cdnvideohub.com/api/v1/player/sv/playlist")) {
+            return {
+              status: 200,
+              body: JSON.stringify({
+                vt: "tqpcc7.62uDlyfUMjJDxnYQCYRRtg",
+                items: [
+                  { vkId: "111", voiceStudio: "Other", season: 1, episode: 1 },
+                  { vkId: "7584549132906", voiceStudio: "Dream Cast", season: 1, episode: 1 },
+                ],
+              }),
+            };
+          }
+          if (url.includes("plapi.cdnvideohub.com/api/v1/player/sv/video/7584549132906")) {
+            requestedVp = new URL(url).searchParams.get("vp") || "";
+            return {
+              status: 200,
+              body: JSON.stringify({
+                sources: {
+                  hlsUrl: "https://vd488.okcdn.ru/video.m3u8?sig=abc",
+                  mpegFullHdUrl: "https://vd488.okcdn.ru/?type=5&sig=def",
+                },
+              }),
+            };
+          }
+          return { status: 404, body: "" };
+        },
+      });
+
+      const streams = await provider.resolveEpisode!(
+        { number: 1, url: "https://animego.me/cdn-iframe/52991/Dream%20Cast/1/1" },
+        ctx,
+      );
+
+      expect(requestedVp).toBe("1.203307382b275501");
+      expect(streams).toHaveLength(2);
+      expect(streams[0].url).toBe("https://vd488.okcdn.ru/video.m3u8?sig=abc");
+      expect(streams[0].isHls).toBe(true);
+      expect(streams[0].headers?.["User-Agent"]).toBe(DEFAULT_USER_AGENT);
+      expect(streams[1].url).toBe("https://vd488.okcdn.ru/?type=5&sig=def");
+      expect(streams[1].quality).toBe("1080p");
+      expect(streams[1].isHls).toBe(false);
     });
 
     it("resolves non-AniBoom episode as direct stream", async () => {

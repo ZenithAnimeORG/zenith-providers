@@ -1,7 +1,7 @@
 {
   "id": "animego",
   "name": "AnimeGO",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "sdkVersion": "0.1.0",
   "packageFormat": "zpk",
   "moduleApiVersion": "1.0.0",
@@ -21,7 +21,9 @@
     "animego.org",
     "*.animego.org",
     "aniboom.one",
-    "*.aniboom.one"
+    "*.aniboom.one",
+    "plapi.cdnvideohub.com",
+    "player.cdnvideohub.com"
   ],
   "entry": {
     "js": "index.js"

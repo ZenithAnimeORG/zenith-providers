@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ -n "${SKIP_CI_CHECK:-}" ]]; then
+  echo "WARNING: Skipping pre-push verification (SKIP_CI_CHECK is set)."
+  exit 0
+fi
+
+zero_sha="0000000000000000000000000000000000000000"
+has_push_ref=false
+
+while read -r _local_ref local_sha _remote_ref _remote_sha; do
+  if [[ "$local_sha" != "$zero_sha" ]]; then
+    has_push_ref=true
+    break
+  fi
+done
+
+if [[ "$has_push_ref" == false ]]; then
+  exit 0
+fi
+
+exec bash "$(git rev-parse --show-toplevel)/scripts/verify-ci.sh"

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ -n "${SKIP_CI_CHECK:-}" ]]; then
+  echo "WARNING: Skipping pre-commit verification (SKIP_CI_CHECK is set)."
+  exit 0
+fi
+
+# Skip verification when only documentation files are staged.
+staged_files="$(git diff --cached --name-only --diff-filter=ACMRT)"
+if [[ -z "$staged_files" ]]; then
+  exit 0
+fi
+
+if ! echo "$staged_files" | grep -vqE '\.(md|txt)$|^LICENSE$'; then
+  exit 0
+fi
+
+exec bash "$(git rev-parse --show-toplevel)/scripts/verify-ci.sh"
